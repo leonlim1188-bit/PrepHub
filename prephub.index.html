@@ -1,0 +1,3161 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <!-- Metadata & Mobile Viewport -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PrepHub — Peer Revision Platform</title>
+
+  <!-- Clean Typography: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          },
+          colors: {
+            accent: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Clean, calm foundation inspired by modern workspace tools */
+    html, body {
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
+
+    /* Ultra-subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(113, 113, 122, 0.28); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(113, 113, 122, 0.48); }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* 3D Flashcard Flip */
+    .flashcard-scene { perspective: 1200px; }
+    .flashcard-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      -webkit-transform-style: preserve-3d;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .flashcard-inner.is-flipped { transform: rotateY(180deg); }
+    .flashcard-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .flashcard-back { transform: rotateY(180deg); }
+
+    /* Smooth subtle view and modal transitions */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .view-enter { animation: fadeUp 0.2s ease-out forwards; }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-enter { animation: modalIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-enter { animation: toastIn 0.18s ease-out forwards; }
+  </style>
+</head>
+
+<body class="min-h-screen flex flex-col bg-[#FAFAFB] dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 antialiased transition-colors duration-200">
+
+  <!-- Optional Announcement Banner (Owner Editable) -->
+  <div id="announcement-bar" class="hidden bg-zinc-900 dark:bg-zinc-800 text-zinc-100 text-xs font-medium px-4 py-2 text-center border-b border-zinc-800 dark:border-zinc-700"></div>
+
+  <!-- Role Preview Indicator Bar (Only shown when Owner previews Mod/Student) -->
+  <div id="preview-role-bar" class="hidden bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800/70 px-4 py-1.5 text-center text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center justify-center gap-3">
+    <span id="preview-role-text">Previewing as Student</span>
+    <button type="button" onclick="exitPreviewRole()" class="underline font-semibold hover:opacity-80">Return to Owner</button>
+  </div>
+
+  <!-- Minimal Sticky Top Header -->
+  <header class="sticky top-0 z-40 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-lg border-b border-zinc-200/80 dark:border-zinc-800/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="h-14 sm:h-16 flex items-center justify-between gap-3">
+
+        <!-- Left: Brand -->
+        <button type="button" onclick="switchTab('hub')" class="flex items-center gap-2.5 shrink-0 text-left group focus:outline-none">
+          <div class="w-8 h-8 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center shadow-sm group-hover:opacity-90 transition-opacity">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          </div>
+          <div class="leading-none">
+            <div id="brand-name" class="text-sm sm:text-[15px] font-bold tracking-tight text-zinc-900 dark:text-white">PrepHub</div>
+            <div id="brand-subtitle" class="hidden sm:block text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">Year 9 &amp; 10 Revision</div>
+          </div>
+        </button>
+
+        <!-- Center: Clean Desktop Navigation -->
+        <nav id="desktop-nav" class="hidden lg:flex items-center gap-0.5" aria-label="Main navigation"></nav>
+
+        <!-- Right: Compact Utility Controls -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- Sync Status Pill -->
+          <button type="button" onclick="openSystemModal()" id="sync-status-btn" title="Sync & backend status" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-[11px] font-medium text-zinc-600 dark:text-zinc-400 transition-colors">
+            <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
+            <span id="sync-label" class="hidden sm:inline">Local</span>
+          </button>
+
+          <!-- Command Search -->
+          <button type="button" onclick="openCommandPalette()" title="Search (Cmd/Ctrl + K)" class="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors" aria-label="Quick search">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </button>
+
+          <!-- Dark Mode Toggle -->
+          <button type="button" onclick="toggleTheme()" title="Toggle theme" class="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors" aria-label="Toggle theme">
+            <svg class="w-4 h-4 dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+            <svg class="w-4 h-4 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          </button>
+
+          <!-- Primary Action -->
+          <button type="button" onclick="openUploadModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-xs sm:text-[13px] font-semibold shadow-sm transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            <span class="hidden sm:inline">Share</span>
+          </button>
+
+          <!-- Account & Role Menu -->
+          <div class="relative" id="account-menu-wrap">
+            <button type="button" onclick="toggleAccountMenu(event)" id="account-trigger" class="flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
+              <div id="header-avatar" class="w-6 h-6 rounded-md bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200 text-[10px] font-bold flex items-center justify-center shrink-0">?</div>
+              <span id="header-account-label" class="hidden md:inline text-xs font-semibold text-zinc-800 dark:text-zinc-200 max-w-[100px] truncate">Sign in</span>
+              <span id="header-role-dot" class="hidden px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide"></span>
+            </button>
+
+            <div id="account-dropdown" class="hidden absolute right-0 mt-2 w-64 rounded-xl bg-white dark:bg-zinc-900 shadow-xl border border-zinc-200 dark:border-zinc-800 p-1.5 z-50 modal-enter"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Container -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-24 lg:pb-16">
+    <div id="app-content"></div>
+  </main>
+
+  <!-- Clean Mobile Bottom Bar -->
+  <nav id="mobile-nav" class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-lg border-t border-zinc-200 dark:border-zinc-800 px-1 py-1.5 flex items-center justify-around" aria-label="Mobile navigation"></nav>
+
+  <!-- Unified Modal Portal -->
+  <div id="modal-root" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-zinc-950/50 backdrop-blur-[2px] overflow-y-auto" onclick="handleModalBackdrop(event)">
+    <div id="modal-card" class="w-full max-w-xl bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden modal-enter my-auto max-h-[90vh] flex flex-col"></div>
+  </div>
+
+  <!-- Minimal Toast Stack -->
+  <div id="toast-root" class="fixed bottom-20 lg:bottom-5 right-4 left-4 sm:left-auto z-[70] flex flex-col gap-2 pointer-events-none sm:max-w-sm"></div>
+
+  <!-- Optional Live Cloud Sync Module (Gracefully falls back to clean Local Session if unavailable) -->
+  <script type="module">
+    try {
+      const hasEnvConfig = typeof __firebase_config !== 'undefined' && __firebase_config;
+      if (hasEnvConfig) {
+        const [{ initializeApp }, authMod, dbMod] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
+        ]);
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'prephub-clean-v2';
+        const firebaseConfig = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+        const app = initializeApp(firebaseConfig);
+        const auth = authMod.getAuth(app);
+        const db = dbMod.getFirestore(app);
+
+        // Rule 3: Authenticate FIRST before any Firestore query
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await authMod.signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await authMod.signInAnonymously(auth);
+        }
+
+        window.__fb = {
+          ready: true,
+          appId,
+          auth,
+          db,
+          user: auth.currentUser,
+          ...dbMod
+        };
+        if (typeof window.onCloudReady === 'function') window.onCloudReady();
+      }
+    } catch (err) {
+      console.info('PrepHub running in clean local session mode:', err?.message || err);
+    }
+  </script>
+
+  <script>
+    /*************************************************************************
+     * CLEAN ZERO-STATE CONFIGURATION (Zero fake users, zero fake points, zero fake classes!)
+     *************************************************************************/
+    const DEFAULT_CONFIG = {
+      schoolName: 'PrepHub',
+      schoolSubtitle: 'Year 9 & 10 Revision',
+      joinCode: '',
+      announcement: '',
+      requireModApproval: true,
+      setupComplete: false,
+      ownerUid: null,
+      ownerPasscode: '',
+      modPasscode: '',
+      subjects: [
+        'Maths', 'Biology', 'Chemistry', 'Physics',
+        'English Lit', 'History', 'Geography', 'Languages', 'Computer Science'
+      ],
+      teachers: [],
+      pointRules: {
+        upload: 25,
+        fulfillRequest: 40,
+        quizPass: 15,
+        hostSession: 30,
+        joinSession: 10,
+        upvote: 5,
+        mentorNod: 20
+      },
+      rewards: []
+    };
+
+    const FORMATS = ['Revision Notes', 'Practice Quiz', 'Flashcards', 'Summary Sheet', 'Video Guide'];
+
+    /*************************************************************************
+     * APPLICATION STATE (Strictly empty until REAL people use it)
+     *************************************************************************/
+    const state = {
+      tab: 'hub',
+      hubView: 'library',        // 'library' | 'saved' | 'requests' | 'mine'
+      sessionView: 'cards',      // 'cards' | 'grid'
+      modTab: 'notes',           // 'notes' | 'sessions' | 'mentors' | 'flags' | 'comments'
+      ownerTab: 'members',       // 'members' | 'content' | 'settings' | 'points' | 'system' | 'audit'
+      lbView: 'students',        // 'students' | 'forms'
+
+      darkMode: false,
+      syncMode: 'local',         // 'local' | 'cloud' | 'api'
+      apiBaseUrl: '',
+      apiToken: '',
+      apiEngines: null,
+
+      /* Authenticated User Profile */
+      me: null,                  // { uid, name, initials, year, form, role: 'student'|'mod'|'owner' }
+      previewRole: null,         // Owner can temporarily preview 'mod' or 'student'
+
+      /* Private per-user tracking */
+      privateData: {
+        savedIds: [],
+        upvotedIds: [],
+        votedReqIds: [],
+        quizScores: {},
+        masteredDecks: {},
+        claimedRewards: []
+      },
+
+      /* Shared Real Data (100% empty on fresh launch!) */
+      config: clone(DEFAULT_CONFIG),
+      members: [],
+      resources: [],
+      sessions: [],
+      requests: [],
+      flags: [],
+      audit: [],
+
+      /* Filters */
+      filters: { subject: 'All', format: 'All', year: 'All', search: '', sort: 'newest' },
+      sessionSubject: 'All',
+      sessionSlot: 'All',
+
+      /* Transient modal/player state */
+      reader: { id: null, cardIdx: 0, flipped: false, mastered: [], qIdx: 0, answers: {}, done: false, chIdx: 0, large: false },
+      timer: { sessionId: null, total: 1200, remaining: 1200, running: false, interval: null },
+      editingContent: null,
+      unsubscribers: []
+    };
+
+    function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+    /*************************************************************************
+     * MINIMAL INLINE SVG ICONS (Consistent 1.75px stroke, zero emoji clutter)
+     *************************************************************************/
+    const ICONS = {
+      book: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>',
+      users: '<path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>',
+      zap: '<path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>',
+      trophy: '<path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4m-5-16h10v4a5 5 0 01-10 0V5zm-2 0H4v3a3 3 0 003 3m10-6h3v3a3 3 0 01-3 3"/>',
+      shield: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>',
+      settings: '<path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>',
+      bookmark: '<path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>',
+      flag: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"/>',
+      thumb: '<path stroke-linecap="round" stroke-linejoin="round" d="M14 9V5a3 3 0 00-3-3l-4 9v11h11.28a2 2 0 002-1.7l1.38-9a2 2 0 00-2-2.3zM7 22H4a2 2 0 01-2-2v-7a2 2 0 012-2h3"/>',
+      check: '<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>',
+      x: '<path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>',
+      edit: '<path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>',
+      trash: '<path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>',
+      clock: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+      search: '<path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>',
+      plus: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>',
+      server: '<path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"/>'
+    };
+
+    function icon(name, cls = 'w-4 h-4', fill = 'none') {
+      return `<svg class="${cls}" fill="${fill}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85">${ICONS[name] || ''}</svg>`;
+    }
+
+    /*************************************************************************
+     * CLIENT MIRROR OF sanitizer.c (Safe Input Hygiene + Slug Generator)
+     *************************************************************************/
+    const SAFETY_WORDS = ['<script', 'javascript:', 'onerror=', 'onload=', '<iframe', 'vbscript:'];
+    function sanitizeClientText(raw, maxLen = 5000) {
+      const cleaned = String(raw || '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, maxLen);
+      const lower = cleaned.toLowerCase();
+      const flagged = SAFETY_WORDS.some(w => lower.includes(w));
+      return { text: cleaned, flagged, slug: cleaned.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) };
+    }
+
+    function esc(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function initials(name) {
+      const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+      if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+      return String(name || '?').slice(0, 2).toUpperCase();
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function formatTimeAgo(ts) {
+      if (!ts) return 'Just now';
+      const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+      if (diffSec < 60) return 'Just now';
+      if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+      if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+      return `${Math.floor(diffSec / 86400)}d ago`;
+    }
+
+    /*************************************************************************
+     * CLIENT MIRROR OF ModerationService.java (Role & Permission Engine)
+     *************************************************************************/
+    function effectiveRole() {
+      if (!state.me) return 'guest';
+      return state.previewRole || state.me.role || 'student';
+    }
+
+    function isRealOwner() { return state.me?.role === 'owner'; }
+    function canModerate() { return ['mod', 'owner'].includes(effectiveRole()); }
+    function isOwnerView() { return effectiveRole() === 'owner'; }
+
+    function pendingModCount() {
+      return (
+        state.resources.filter(r => r.status === 'pending').length +
+        state.sessions.filter(s => s.status === 'pending').length +
+        state.members.filter(m => m.mentorStatus === 'pending').length +
+        state.flags.filter(f => f.status === 'open').length
+      );
+    }
+
+    function getMember(uidVal) { return state.members.find(m => m.uid === uidVal) || null; }
+
+    function getMyPoints() {
+      if (!state.me) return 0;
+      const m = getMember(state.me.uid);
+      return m ? Math.max(0, Number(m.points) || 0) : 0;
+    }
+
+    function tierFor(pts) {
+      if (pts >= 200) return { name: 'Gold', next: 300 };
+      if (pts >= 100) return { name: 'Silver', next: 200 };
+      if (pts >= 40) return { name: 'Bronze', next: 100 };
+      return { name: 'Starter', next: 40 };
+    }
+
+    /*************************************************************************
+     * DATA LAYER (Cloud Firestore <-> Clean Local Session <-> Python REST API)
+     *************************************************************************/
+    function fbReady() { return !!(window.__fb && window.__fb.ready && window.__fb.db && window.__fb.user); }
+    function pubCol(name) { return window.__fb.collection(window.__fb.db, 'artifacts', window.__fb.appId, 'public', 'data', name); }
+    function pubDoc(name, id) { return window.__fb.doc(window.__fb.db, 'artifacts', window.__fb.appId, 'public', 'data', name, id); }
+    function privDoc(name, id) { return window.__fb.doc(window.__fb.db, 'artifacts', window.__fb.appId, 'users', window.__fb.user.uid, name, id); }
+
+    window.onCloudReady = function () {
+      state.syncMode = 'cloud';
+      subscribeCloudCollections();
+      updateHeader();
+    };
+
+    function subscribeCloudCollections() {
+      if (!fbReady()) return;
+      state.unsubscribers.forEach(u => { try { u(); } catch (_) {} });
+      state.unsubscribers = [];
+
+      const safeErr = (label) => (err) => console.warn(`Sync warning (${label}):`, err?.message || err);
+
+      // Clean v2 collection names ensure zero old mock data leaks in!
+      state.unsubscribers.push(window.__fb.onSnapshot(pubDoc('ph_config', 'main'), snap => {
+        if (snap.exists()) state.config = { ...clone(DEFAULT_CONFIG), ...snap.data() };
+        updateHeader();
+        if (!isTypingInInput()) renderApp();
+      }, safeErr('config')));
+
+      const bindCol = (colName, stateKey, sortFn) => {
+        state.unsubscribers.push(window.__fb.onSnapshot(pubCol(colName), snap => {
+          const rows = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+          if (sortFn) rows.sort(sortFn);
+          state[stateKey] = rows;
+          if (stateKey === 'members' && state.me) {
+            const mine = rows.find(m => m.uid === state.me.uid);
+            if (mine) state.me = { ...state.me, ...mine };
+          }
+          updateHeader();
+          if (!isTypingInInput()) renderApp();
+        }, safeErr(colName)));
+      };
+
+      bindCol('ph_members', 'members', (a, b) => (b.points || 0) - (a.points || 0));
+      bindCol('ph_resources', 'resources', (a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      bindCol('ph_sessions', 'sessions', (a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      bindCol('ph_requests', 'requests', (a, b) => (b.votes || 0) - (a.votes || 0));
+      bindCol('ph_flags', 'flags', (a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      bindCol('ph_audit', 'audit', (a, b) => (b.at || 0) - (a.at || 0));
+
+      state.unsubscribers.push(window.__fb.onSnapshot(privDoc('ph_private', 'me'), snap => {
+        if (snap.exists()) {
+          state.privateData = { ...state.privateData, ...snap.data() };
+        }
+      }, safeErr('private')));
+    }
+
+    function isTypingInInput() {
+      const el = document.activeElement;
+      return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') && !document.getElementById('modal-root')?.classList.contains('hidden');
+    }
+
+    async function persistDoc(colName, id, data) {
+      if (state.syncMode === 'cloud' && fbReady()) {
+        await window.__fb.setDoc(pubDoc(colName, id), data);
+      }
+    }
+
+    async function removeDoc(colName, id) {
+      if (state.syncMode === 'cloud' && fbReady()) {
+        await window.__fb.deleteDoc(pubDoc(colName, id));
+      }
+    }
+
+    async function saveConfig() {
+      await persistDoc('ph_config', 'main', state.config);
+      updateHeader();
+    }
+
+    async function savePrivate() {
+      if (state.syncMode === 'cloud' && fbReady()) {
+        await window.__fb.setDoc(privDoc('ph_private', 'me'), state.privateData);
+      }
+    }
+
+    async function recordAudit(action, target, detail = '') {
+      const entry = {
+        id: uid('aud'),
+        at: Date.now(),
+        actor: state.me?.name || 'System',
+        role: effectiveRole(),
+        action,
+        target,
+        detail
+      };
+      state.audit.unshift(entry);
+      await persistDoc('ph_audit', entry.id, entry);
+    }
+
+    async function adjustMemberPoints(memberUid, delta, reason, mode = 'add') {
+      const m = getMember(memberUid);
+      if (!m) return;
+      const next = mode === 'set' ? Math.max(0, delta) : Math.max(0, (m.points || 0) + delta);
+      m.points = next;
+      await persistDoc('ph_members', m.uid, m);
+      if (state.syncMode === 'api' && state.apiBaseUrl && state.apiToken) {
+        try {
+          await fetch(`${state.apiBaseUrl}/api/owner/users/${encodeURIComponent(m.uid)}/points`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.apiToken}` },
+            body: JSON.stringify({ delta, mode, reason })
+          });
+        } catch (_) {}
+      }
+      if (state.me?.uid === m.uid) updateHeader();
+    }
+
+    /*************************************************************************
+     * TOASTS, CLIPBOARD & IN-APP CONFIRM DIALOG (Zero alert() / confirm()!)
+     *************************************************************************/
+    function toast(msg, type = 'default') {
+      const root = document.getElementById('toast-root');
+      if (!root) return;
+      const styles = {
+        default: 'bg-zinc-900 dark:bg-zinc-800 text-white border-zinc-800',
+        success: 'bg-emerald-700 text-white border-emerald-600',
+        warn: 'bg-amber-600 text-white border-amber-500',
+        error: 'bg-rose-700 text-white border-rose-600'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto toast-enter flex items-center gap-2.5 px-4 py-2.5 rounded-xl border shadow-lg text-xs font-medium ${styles[type] || styles.default}`;
+      el.textContent = msg;
+      root.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => el.remove(), 220);
+      }, 3200);
+    }
+
+    function copyText(text, label = 'Copied to clipboard') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        toast(label, 'success');
+      } catch (_) {
+        toast('Select and copy manually.', 'warn');
+      }
+    }
+
+    function openConfirm({ title, message, confirmLabel = 'Confirm', danger = false, onConfirm }) {
+      openModal(`
+        <div class="p-6">
+          <h3 class="text-base font-bold text-zinc-900 dark:text-white">${esc(title)}</h3>
+          <p class="text-sm text-zinc-600 dark:text-zinc-400 mt-1.5 leading-relaxed">${esc(message)}</p>
+          <div class="mt-6 flex items-center justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-lg text-xs font-semibold text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700">Cancel</button>
+            <button type="button" id="confirm-ok-btn" class="px-3.5 py-2 rounded-lg text-xs font-semibold text-white ${danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-zinc-900 dark:bg-accent-600 hover:opacity-90'}">${esc(confirmLabel)}</button>
+          </div>
+        </div>
+      `, 'max-w-md');
+      document.getElementById('confirm-ok-btn').onclick = async () => {
+        closeModal();
+        await onConfirm();
+      };
+    }
+
+    /*************************************************************************
+     * HEADER, NAVIGATION & ROLE MENU
+     *************************************************************************/
+    function updateHeader() {
+      document.getElementById('brand-name').textContent = state.config.schoolName || 'PrepHub';
+      document.getElementById('brand-subtitle').textContent = state.config.schoolSubtitle || 'Year 9 & 10 Revision';
+
+      // Announcement bar
+      const ann = document.getElementById('announcement-bar');
+      if (state.config.announcement) {
+        ann.textContent = state.config.announcement;
+        ann.classList.remove('hidden');
+      } else {
+        ann.classList.add('hidden');
+      }
+
+      // Preview bar
+      const prevBar = document.getElementById('preview-role-bar');
+      if (isRealOwner() && state.previewRole) {
+        document.getElementById('preview-role-text').textContent = `Previewing interface as ${state.previewRole.toUpperCase()}`;
+        prevBar.classList.remove('hidden');
+      } else {
+        prevBar.classList.add('hidden');
+      }
+
+      // Sync badge
+      const dot = document.getElementById('sync-dot');
+      const lbl = document.getElementById('sync-label');
+      if (state.syncMode === 'cloud') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        lbl.textContent = 'Live';
+      } else if (state.syncMode === 'api') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-indigo-500';
+        lbl.textContent = 'API';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-zinc-400';
+        lbl.textContent = 'Local';
+      }
+
+      // Account trigger
+      const avatar = document.getElementById('header-avatar');
+      const accLbl = document.getElementById('header-account-label');
+      const roleTag = document.getElementById('header-role-dot');
+      const eff = effectiveRole();
+      if (state.me) {
+        avatar.textContent = initials(state.me.name);
+        avatar.className = `w-6 h-6 rounded-md text-[10px] font-bold flex items-center justify-center shrink-0 ${
+          eff === 'owner' ? 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900' :
+          eff === 'mod' ? 'bg-emerald-600 text-white' :
+          'bg-accent-600 text-white'
+        }`;
+        accLbl.textContent = state.me.name;
+        roleTag.classList.remove('hidden');
+        if (eff === 'owner') {
+          roleTag.textContent = 'Owner';
+          roleTag.className = 'px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-zinc-900 text-white dark:bg-white dark:text-zinc-900';
+        } else if (eff === 'mod') {
+          roleTag.textContent = 'Mod';
+          roleTag.className = 'px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
+        } else {
+          roleTag.textContent = `${getMyPoints()} pts`;
+          roleTag.className = 'px-1.5 py-0.5 rounded text-[9px] font-bold tabular-nums bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300';
+        }
+      } else {
+        avatar.textContent = '?';
+        avatar.className = 'w-6 h-6 rounded-md bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300 text-[10px] font-bold flex items-center justify-center shrink-0';
+        accLbl.textContent = 'Sign in';
+        roleTag.classList.add('hidden');
+      }
+
+      // Dynamic navigation tabs based on role
+      const pCount = pendingModCount();
+      const navItems = [
+        { id: 'hub', label: 'Hub', ic: 'book' },
+        { id: 'sessions', label: 'Sessions', ic: 'users' },
+        { id: 'signup', label: 'Sign-Up', ic: 'zap' },
+        { id: 'points', label: 'Points', ic: 'trophy' }
+      ];
+      if (canModerate()) navItems.push({ id: 'mod', label: 'Mod Desk', ic: 'shield', badge: pCount });
+      if (isOwnerView()) navItems.push({ id: 'owner', label: 'Owner', ic: 'settings' });
+
+      const dNav = document.getElementById('desktop-nav');
+      dNav.innerHTML = navItems.map(n => {
+        const active = state.tab === n.id;
+        return `
+          <button type="button" onclick="switchTab('${n.id}')" class="px-3 py-1.5 rounded-lg text-[13px] font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+            active
+              ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white font-semibold'
+              : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-50 dark:hover:bg-zinc-900'
+          }">
+            <span>${n.label}</span>
+            ${n.badge ? `<span class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300">${n.badge}</span>` : ''}
+          </button>
+        `;
+      }).join('');
+
+      const mNav = document.getElementById('mobile-nav');
+      mNav.innerHTML = navItems.slice(0, 6).map(n => {
+        const active = state.tab === n.id;
+        return `
+          <button type="button" onclick="switchTab('${n.id}')" class="relative flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-lg min-w-[52px] transition-colors ${
+            active ? 'text-zinc-900 dark:text-white font-semibold' : 'text-zinc-400 dark:text-zinc-500'
+          }">
+            ${icon(n.ic, 'w-5 h-5')}
+            <span class="text-[10px]">${n.label.replace(' Desk', '')}</span>
+            ${n.badge ? `<span class="absolute top-0.5 right-1.5 w-2 h-2 rounded-full bg-amber-500"></span>` : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function switchTab(tab) {
+      if (tab === 'mod' && !canModerate()) { openRoleAuthModal('mod'); return; }
+      if (tab === 'owner' && !isOwnerView()) { openRoleAuthModal('owner'); return; }
+      state.tab = tab;
+      updateHeader();
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toggleTheme() {
+      state.darkMode = !state.darkMode;
+      document.documentElement.classList.toggle('dark', state.darkMode);
+    }
+
+    function toggleAccountMenu(e) {
+      e.stopPropagation();
+      const dd = document.getElementById('account-dropdown');
+      const open = !dd.classList.contains('hidden');
+      if (open) { dd.classList.add('hidden'); return; }
+
+      const eff = effectiveRole();
+      dd.innerHTML = `
+        ${state.me ? `
+          <div class="px-3 py-2.5 border-b border-zinc-100 dark:border-zinc-800">
+            <div class="text-xs font-semibold text-zinc-900 dark:text-white truncate">${esc(state.me.name)}</div>
+            <div class="text-[11px] text-zinc-500 mt-0.5">${esc(state.me.year)} · ${esc(state.me.form)} · ${getMyPoints()} pts</div>
+          </div>
+          <div class="py-1 space-y-0.5">
+            <button type="button" onclick="closeAccountMenu(); openProfileModal();" class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800">Edit my profile</button>
+            ${!isRealOwner() ? `
+              <button type="button" onclick="closeAccountMenu(); openRoleAuthModal('mod');" class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800">Unlock Mod access</button>
+              <button type="button" onclick="closeAccountMenu(); openRoleAuthModal('owner');" class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800">${state.config.setupComplete ? 'Owner sign in' : 'Claim Owner setup'}</button>
+            ` : `
+              <div class="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Preview as role</div>
+              ${['owner', 'mod', 'student'].map(r => `
+                <button type="button" onclick="setPreviewRole('${r}')" class="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 ${eff === r ? 'text-accent-600 dark:text-accent-400 font-semibold' : 'text-zinc-600 dark:text-zinc-300'}">
+                  <span class="capitalize">${r}</span>
+                  ${eff === r ? icon('check', 'w-3.5 h-3.5') : ''}
+                </button>
+              `).join('')}
+            `}
+            <button type="button" onclick="closeAccountMenu(); openSystemModal();" class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800">System &amp; API engines</button>
+          </div>
+          <div class="pt-1 border-t border-zinc-100 dark:border-zinc-800">
+            <button type="button" onclick="signOutLocal()" class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">Switch / Sign out</button>
+          </div>
+        ` : `
+          <div class="p-1.5 space-y-1">
+            <button type="button" onclick="closeAccountMenu(); openSetupModal();" class="w-full text-left px-3 py-2.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">
+              ${state.config.setupComplete ? 'Owner / Mod Setup' : 'Set up hub & become Owner'}
+            </button>
+            <button type="button" onclick="closeAccountMenu(); openProfileModal();" class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800">Join as Student (starts at 0 pts)</button>
+            <button type="button" onclick="closeAccountMenu(); openRoleAuthModal('mod');" class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800">Moderator sign in</button>
+          </div>
+        `}
+      `;
+      dd.classList.remove('hidden');
+    }
+
+    function closeAccountMenu() { document.getElementById('account-dropdown')?.classList.add('hidden'); }
+
+    function setPreviewRole(role) {
+      closeAccountMenu();
+      state.previewRole = role === 'owner' ? null : role;
+      if (state.tab === 'owner' && role !== 'owner') state.tab = 'hub';
+      if (state.tab === 'mod' && role === 'student') state.tab = 'hub';
+      updateHeader();
+      renderApp();
+      toast(`Viewing as ${role}`, 'default');
+    }
+
+    function exitPreviewRole() { setPreviewRole('owner'); }
+
+    function signOutLocal() {
+      closeAccountMenu();
+      state.me = null;
+      state.previewRole = null;
+      state.tab = 'hub';
+      updateHeader();
+      renderApp();
+      toast('Signed out of current profile.');
+    }
+
+    /*************************************************************************
+     * MODAL SYSTEM
+     *************************************************************************/
+    function openModal(html, width = 'max-w-xl') {
+      const root = document.getElementById('modal-root');
+      const card = document.getElementById('modal-card');
+      card.className = `w-full ${width} bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden modal-enter my-auto max-h-[90vh] flex flex-col`;
+      card.innerHTML = html;
+      root.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+      stopTimer();
+      state.reader.id = null;
+      document.getElementById('modal-root')?.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function handleModalBackdrop(e) { if (e.target.id === 'modal-root') closeModal(); }
+
+    /*************************************************************************
+     * ROUTER
+     *************************************************************************/
+    function renderApp() {
+      const root = document.getElementById('app-content');
+      if (!root) return;
+      let html = '';
+      if (state.tab === 'hub') html = renderHubView();
+      else if (state.tab === 'sessions') html = renderSessionsView();
+      else if (state.tab === 'signup') html = renderSignupView();
+      else if (state.tab === 'points') html = renderPointsView();
+      else if (state.tab === 'mod' && canModerate()) html = renderModDeskView();
+      else if (state.tab === 'owner' && isOwnerView()) html = renderOwnerStudioView();
+      else html = renderHubView();
+
+      root.innerHTML = `<div class="view-enter">${html}</div>`;
+      if (state.tab === 'hub') renderHubList();
+      if (state.tab === 'signup') bindSignupProgress();
+    }
+
+    /*************************************************************************
+     * SHARED EMPTY STATE & STATUS BADGE HELPERS
+     *************************************************************************/
+    function emptyCard({ ic = 'book', title, subtitle, primaryLabel, primaryFn, secondaryLabel, secondaryFn }) {
+      return `
+        <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 px-6 py-12 text-center">
+          <div class="w-11 h-11 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 flex items-center justify-center mx-auto mb-3.5">
+            ${icon(ic, 'w-5 h-5')}
+          </div>
+          <h3 class="text-sm sm:text-base font-semibold text-zinc-900 dark:text-white">${esc(title)}</h3>
+          <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1 max-w-sm mx-auto leading-relaxed">${esc(subtitle)}</p>
+          ${(primaryLabel || secondaryLabel) ? `
+            <div class="mt-5 flex items-center justify-center gap-2 flex-wrap">
+              ${primaryLabel ? `<button type="button" onclick="${primaryFn}" class="px-4 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold hover:opacity-90 transition-opacity">${esc(primaryLabel)}</button>` : ''}
+              ${secondaryLabel ? `<button type="button" onclick="${secondaryFn}" class="px-4 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">${esc(secondaryLabel)}</button>` : ''}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function statusBadge(status) {
+      const map = {
+        approved: 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800',
+        pending: 'bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800',
+        needs_edit: 'bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800',
+        rejected: 'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800'
+      };
+      const labels = { approved: 'Approved', pending: 'Pending mod', needs_edit: 'Needs edit', rejected: 'Rejected' };
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${map[status] || map.pending}">${labels[status] || status}</span>`;
+    }
+
+    /*************************************************************************
+     * VIEW 1: SHARED HUB (Clean, Calm, Zero Fake Data)
+     *************************************************************************/
+    function renderHubView() {
+      const approvedCount = state.resources.filter(r => r.status === 'approved').length;
+      const myCount = state.me ? state.resources.filter(r => r.authorUid === state.me.uid).length : 0;
+      const activeSessions = state.sessions.filter(s => s.status === 'approved').length;
+
+      return `
+        <!-- Clean Fresh-Start Onboarding Strip (only when hub isn't set up yet) -->
+        ${!state.config.setupComplete ? `
+          <div class="mb-6 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-accent-600 dark:text-accent-400 mb-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-accent-500"></span> Clean workspace · 0 users · 0 points · 0 sessions
+              </div>
+              <h2 class="text-base sm:text-lg font-bold tracking-tight text-zinc-900 dark:text-white">Nobody has used this hub yet — set it up as Owner.</h2>
+              <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">Configure your school name, Moderator passcode, and approval rules in 15 seconds. No mock data is included.</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 flex-wrap">
+              <button type="button" onclick="openSetupModal()" class="px-4 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold hover:opacity-90">Set up as Owner</button>
+              <button type="button" onclick="openProfileModal()" class="px-4 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800">Join as Student</button>
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Minimal Page Heading & Live Counters -->
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+          <div>
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">Shared Hub</h1>
+            <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Revision notes, quizzes, flashcards &amp; summary sheets reviewed by moderators before publishing.</p>
+          </div>
+          <div class="flex items-center gap-5 text-xs">
+            <div><span class="block text-lg font-bold tabular-nums text-zinc-900 dark:text-white">${approvedCount}</span><span class="text-zinc-500">Guides</span></div>
+            <div class="h-7 w-px bg-zinc-200 dark:bg-zinc-800"></div>
+            <div><span class="block text-lg font-bold tabular-nums text-zinc-900 dark:text-white">${activeSessions}</span><span class="text-zinc-500">Sessions</span></div>
+            <div class="h-7 w-px bg-zinc-200 dark:bg-zinc-800"></div>
+            <div><span class="block text-lg font-bold tabular-nums text-zinc-900 dark:text-white">${state.members.length}</span><span class="text-zinc-500">Members</span></div>
+          </div>
+        </div>
+
+        <!-- Clean Underline Sub-Tabs -->
+        <div class="flex items-center justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800 mb-5 overflow-x-auto no-scrollbar">
+          <div class="flex items-center gap-5">
+            ${[
+              { id: 'library', label: `Library (${approvedCount})` },
+              { id: 'saved', label: `Saved (${state.privateData.savedIds.length})` },
+              { id: 'requests', label: `Topic Requests (${state.requests.length})` },
+              ...(state.me ? [{ id: 'mine', label: `My Submissions (${myCount})` }] : [])
+            ].map(t => `
+              <button type="button" onclick="state.hubView='${t.id}'; renderApp();" class="pb-3 text-xs sm:text-[13px] font-medium whitespace-nowrap border-b-2 -mb-px transition-colors ${
+                state.hubView === t.id
+                  ? 'border-zinc-900 dark:border-white text-zinc-900 dark:text-white font-semibold'
+                  : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+              }">${t.label}</button>
+            `).join('')}
+          </div>
+          ${state.hubView === 'requests' ? `<button type="button" onclick="openRequestModal()" class="mb-2 px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold whitespace-nowrap">+ Request topic</button>` : ''}
+        </div>
+
+        ${state.hubView !== 'requests' ? `
+          <!-- Calm Search + Minimal Filter Row -->
+          <div class="flex flex-col sm:flex-row gap-2 mb-5">
+            <div class="relative flex-1">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none">${icon('search', 'w-4 h-4')}</span>
+              <input id="hub-search" type="text" value="${esc(state.filters.search)}" oninput="state.filters.search=this.value; renderHubList();" placeholder="Search topics, titles, or authors..." class="w-full pl-9 pr-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-accent-500/20 focus:border-accent-500">
+            </div>
+            <div class="flex gap-2">
+              <select onchange="state.filters.subject=this.value; renderHubList();" class="px-2.5 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <option value="All">All subjects</option>
+                ${state.config.subjects.map(s => `<option value="${esc(s)}" ${state.filters.subject === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
+              </select>
+              <select onchange="state.filters.format=this.value; renderHubList();" class="px-2.5 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <option value="All">All formats</option>
+                ${FORMATS.map(f => `<option value="${f}" ${state.filters.format === f ? 'selected' : ''}>${f}</option>`).join('')}
+              </select>
+              <select onchange="state.filters.year=this.value; renderHubList();" class="px-2.5 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <option value="All">All years</option>
+                <option value="Year 9" ${state.filters.year === 'Year 9' ? 'selected' : ''}>Year 9</option>
+                <option value="Year 10" ${state.filters.year === 'Year 10' ? 'selected' : ''}>Year 10</option>
+              </select>
+            </div>
+          </div>
+        ` : ''}
+
+        <div id="hub-list-area"></div>
+      `;
+    }
+
+    function renderHubList() {
+      const box = document.getElementById('hub-list-area');
+      if (!box) return;
+
+      if (state.hubView === 'requests') {
+        if (state.requests.length === 0) {
+          box.innerHTML = emptyCard({
+            ic: 'flag',
+            title: 'No topic requests yet',
+            subtitle: 'Stuck on a tricky topic? Ask here so classmates or mentors can upload a guide or run a quick session.',
+            primaryLabel: 'Post first request',
+            primaryFn: 'openRequestModal()'
+          });
+          return;
+        }
+        box.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">${state.requests.map(req => {
+          const voted = state.privateData.votedReqIds.includes(req.id);
+          return `
+            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-5 flex flex-col justify-between gap-4">
+              <div>
+                <div class="flex items-center justify-between gap-2 text-[11px] mb-2">
+                  <span class="font-medium text-zinc-500">${esc(req.subject)} · ${esc(req.year)}</span>
+                  <span class="px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 font-medium">${esc(req.format)}</span>
+                </div>
+                <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">${esc(req.topic)}</h3>
+                ${req.note ? `<p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">${esc(req.note)}</p>` : ''}
+                <div class="text-[11px] text-zinc-400 mt-2">Asked by ${esc(req.author)} · ${formatTimeAgo(req.createdAtMs)}</div>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+                <button type="button" onclick="toggleReqVote('${req.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border ${voted ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-white dark:text-zinc-900' : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300'}">Me too (${req.votes || 0})</button>
+                <button type="button" onclick="openUploadModal({ subject: '${esc(req.subject)}', topic: '${esc(req.topic)}', year: '${esc(req.year)}', format: '${esc(req.format)}', reqId: '${req.id}' })" class="px-3 py-1.5 rounded-lg bg-accent-600 hover:bg-accent-700 text-white text-xs font-semibold">Fulfill (+${state.config.pointRules.fulfillRequest} pts)</button>
+              </div>
+            </div>
+          `;
+        }).join('')}</div>`;
+        return;
+      }
+
+      const q = state.filters.search.trim().toLowerCase();
+      let list = state.resources.filter(r => {
+        if (state.hubView === 'library' && r.status !== 'approved') return false;
+        if (state.hubView === 'saved' && !state.privateData.savedIds.includes(r.id)) return false;
+        if (state.hubView === 'mine' && (!state.me || r.authorUid !== state.me.uid)) return false;
+        if (state.filters.subject !== 'All' && r.subject !== state.filters.subject) return false;
+        if (state.filters.format !== 'All' && r.format !== state.filters.format) return false;
+        if (state.filters.year !== 'All' && r.year !== state.filters.year) return false;
+        if (q && !`${r.title} ${r.topic} ${r.subject} ${r.author}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (list.length === 0) {
+        box.innerHTML = emptyCard({
+          ic: state.hubView === 'saved' ? 'bookmark' : 'book',
+          title: state.hubView === 'saved' ? 'No saved guides yet' : state.hubView === 'mine' ? 'You have not submitted anything yet' : 'No published guides yet',
+          subtitle: state.hubView === 'saved'
+            ? 'Bookmark guides you want to review before a test.'
+            : state.config.requireModApproval
+              ? 'Be the first to share revision notes, flashcards, or a quiz. A moderator checks each submission before it goes live.'
+              : 'Be the first to share revision notes, flashcards, or a practice quiz.',
+          primaryLabel: 'Share first guide',
+          primaryFn: 'openUploadModal()',
+          secondaryLabel: state.hubView === 'library' ? 'Request a topic' : '',
+          secondaryFn: 'openRequestModal()'
+        });
+        return;
+      }
+
+      box.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">${list.map(renderResourceCard).join('')}</div>`;
+    }
+
+    function renderResourceCard(r) {
+      const saved = state.privateData.savedIds.includes(r.id);
+      const upvoted = state.privateData.upvotedIds.includes(r.id);
+      return `
+        <article class="group bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 p-5 flex flex-col justify-between transition-colors">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div class="flex items-center gap-1.5 flex-wrap text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                <span class="text-zinc-800 dark:text-zinc-200 font-semibold">${esc(r.subject)}</span>
+                <span>·</span>
+                <span>${esc(r.year)}</span>
+                <span>·</span>
+                <span>${esc(r.format)}</span>
+              </div>
+              <button type="button" onclick="toggleSave('${r.id}')" title="Save" class="p-1 -m-1 rounded text-zinc-400 hover:text-zinc-900 dark:hover:text-white ${saved ? 'text-accent-600 dark:text-accent-400' : ''}">
+                ${icon('bookmark', 'w-4 h-4', saved ? 'currentColor' : 'none')}
+              </button>
+            </div>
+
+            <button type="button" onclick="openResourceModal('${r.id}')" class="text-left block w-full focus:outline-none">
+              <h3 class="text-[15px] font-semibold text-zinc-900 dark:text-white group-hover:text-accent-600 dark:group-hover:text-accent-400 leading-snug transition-colors">${esc(r.title)}</h3>
+            </button>
+
+            <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1.5 line-clamp-2 leading-relaxed">${esc(r.topic)}${r.summary ? ' — ' + esc(r.summary) : ''}</p>
+
+            ${(r.status !== 'approved' || r.modNote) ? `
+              <div class="mt-3 flex items-center gap-2 flex-wrap">
+                ${statusBadge(r.status)}
+                ${r.modNote ? `<span class="text-[11px] text-zinc-500 truncate max-w-[200px]" title="${esc(r.modNote)}">Note: ${esc(r.modNote)}</span>` : ''}
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="mt-4 pt-3.5 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="w-6 h-6 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-[10px] font-bold flex items-center justify-center shrink-0">${esc(initials(r.author))}</div>
+              <div class="min-w-0">
+                <div class="text-xs font-medium text-zinc-800 dark:text-zinc-200 truncate">${esc(r.author)}</div>
+                <div class="text-[10px] text-zinc-400">${r.verifiedBy ? `Verified by ${esc(r.verifiedBy)}` : formatTimeAgo(r.createdAtMs)}</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="toggleUpvote('${r.id}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-colors ${upvoted ? 'bg-accent-50 dark:bg-accent-500/15 text-accent-700 dark:text-accent-300' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}">
+                ${icon('thumb', 'w-3.5 h-3.5')} <span class="tabular-nums">${r.upvotes || 0}</span>
+              </button>
+              <button type="button" onclick="openResourceModal('${r.id}')" class="px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-medium">Open</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    /*************************************************************************
+     * VIEW 2: STUDY SESSIONS (Zero Fake Classes!)
+     *************************************************************************/
+    function renderSessionsView() {
+      const visible = state.sessions.filter(s => {
+        const canSeePending = canModerate() || (state.me && s.hostUid === state.me.uid);
+        if (s.status !== 'approved' && !canSeePending) return false;
+        if (state.sessionSubject !== 'All' && s.subject !== state.sessionSubject) return false;
+        if (state.sessionSlot !== 'All' && s.slot !== state.sessionSlot) return false;
+        return true;
+      });
+
+      return `
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+          <div>
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">Study Sessions</h1>
+            <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Short 15–30 minute focused clinics hosted by students and confirmed by moderators.</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <div class="inline-flex p-0.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+              <button type="button" onclick="state.sessionView='cards'; renderApp();" class="px-2.5 py-1 rounded-md text-xs font-medium ${state.sessionView === 'cards' ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white font-semibold' : 'text-zinc-500'}">List</button>
+              <button type="button" onclick="state.sessionView='grid'; renderApp();" class="px-2.5 py-1 rounded-md text-xs font-medium ${state.sessionView === 'grid' ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white font-semibold' : 'text-zinc-500'}">Week</button>
+            </div>
+            <button type="button" onclick="openCreateSessionModal()" class="px-3.5 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold hover:opacity-90">+ Host session</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2 mb-5">
+          <select onchange="state.sessionSubject=this.value; renderApp();" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            <option value="All">All subjects</option>
+            ${state.config.subjects.map(s => `<option value="${esc(s)}" ${state.sessionSubject === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
+          </select>
+          <select onchange="state.sessionSlot=this.value; renderApp();" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            <option value="All">Any time</option>
+            <option value="Break" ${state.sessionSlot === 'Break' ? 'selected' : ''}>Break</option>
+            <option value="Lunch" ${state.sessionSlot === 'Lunch' ? 'selected' : ''}>Lunch</option>
+            <option value="After School" ${state.sessionSlot === 'After School' ? 'selected' : ''}>After School</option>
+          </select>
+        </div>
+
+        ${visible.length === 0 ? emptyCard({
+          ic: 'users',
+          title: 'No study sessions scheduled yet',
+          subtitle: 'Classes only appear here after a real student or mentor creates one and a moderator confirms it.',
+          primaryLabel: 'Host first session',
+          primaryFn: 'openCreateSessionModal()'
+        }) : state.sessionView === 'grid' ? renderWeekGrid(visible) : `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">${visible.map(renderSessionCard).join('')}</div>
+        `}
+      `;
+    }
+
+    function renderWeekGrid(sessions) {
+      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+      const slots = ['Break', 'Lunch', 'After School'];
+      return `
+        <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 overflow-x-auto">
+          <table class="w-full min-w-[640px] border-collapse text-left">
+            <thead>
+              <tr class="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50">
+                <th class="p-3 text-[11px] font-semibold text-zinc-400 uppercase w-28">Slot</th>
+                ${days.map(d => `<th class="p-3 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 uppercase">${d}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
+              ${slots.map(slot => `
+                <tr>
+                  <td class="p-3 text-xs font-medium text-zinc-500 align-top">${slot}</td>
+                  ${days.map(day => {
+                    const list = sessions.filter(s => s.day === day && s.slot === slot);
+                    return `<td class="p-2 align-top">${list.length === 0 ? `<div class="h-16 rounded-lg border border-dashed border-zinc-100 dark:border-zinc-800"></div>` : list.map(s => `
+                      <button type="button" onclick="openSessionModal('${s.id}')" class="w-full text-left p-2 mb-1.5 last:mb-0 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/70 hover:border-accent-400">
+                        <div class="text-[10px] font-semibold text-zinc-500">${esc(s.subject)} · ${s.durationMins}m</div>
+                        <div class="text-xs font-semibold text-zinc-900 dark:text-white truncate">${esc(s.title)}</div>
+                      </button>
+                    `).join('')}</td>`;
+                  }).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderSessionCard(s) {
+      const attendees = s.attendees || [];
+      const joined = state.me && attendees.includes(state.me.uid);
+      const full = attendees.length >= (s.maxSpots || 6) && !joined;
+      return `
+        <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between gap-2 text-[11px] mb-2">
+              <span class="font-medium text-zinc-500"><strong class="text-zinc-800 dark:text-zinc-200">${esc(s.subject)}</strong> · ${esc(s.year)} · ${s.durationMins} mins</span>
+              ${s.status !== 'approved' ? statusBadge(s.status) : `<span class="text-zinc-400">${attendees.length}/${s.maxSpots} spots</span>`}
+            </div>
+            <button type="button" onclick="openSessionModal('${s.id}')" class="text-left focus:outline-none">
+              <h3 class="text-[15px] font-semibold text-zinc-900 dark:text-white hover:text-accent-600 transition-colors">${esc(s.title)}</h3>
+            </button>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">${esc(s.topic)}</p>
+            <div class="mt-3 text-xs text-zinc-600 dark:text-zinc-400 flex flex-wrap gap-x-4 gap-y-1">
+              <span>${esc(s.day)} · ${esc(s.slot)}</span>
+              <span>${esc(s.room)}</span>
+              <span>Host: ${esc(s.host)}</span>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+            <button type="button" onclick="openSessionModal('${s.id}')" class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300">Details &amp; Timer</button>
+            <button type="button" ${full || s.status !== 'approved' ? 'disabled' : ''} onclick="toggleJoinSession('${s.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${
+              joined ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+              : s.status !== 'approved' ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed'
+              : full ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed'
+              : 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-90'
+            }">${joined ? 'Seat saved' : s.status !== 'approved' ? 'Awaiting mod' : full ? 'Full' : `Join (+${state.config.pointRules.joinSession})`}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * VIEW 3: 1-MINUTE MENTOR SIGN-UP
+     *************************************************************************/
+    function renderSignupView() {
+      const m = state.me ? getMember(state.me.uid) : null;
+      return `
+        <div class="max-w-xl mx-auto">
+          <div class="mb-6">
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">1-Minute Mentor Sign-Up</h1>
+            <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Share your strongest topics quickly in form time. Your subject teacher or moderator confirms with a single click.</p>
+          </div>
+
+          ${m && m.mentorStatus === 'approved' ? `
+            <div class="mb-5 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs sm:text-sm text-emerald-800 dark:text-emerald-200">
+              You are already a verified mentor for: <strong>${esc((m.mentorTopics || []).join(', '))}</strong>.
+            </div>
+          ` : m && m.mentorStatus === 'pending' ? `
+            <div class="mb-5 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs sm:text-sm text-amber-800 dark:text-amber-200">
+              Your mentor sign-up is waiting for confirmation in the Mod Desk.
+            </div>
+          ` : ''}
+
+          <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-6 space-y-5">
+            <div>
+              <div class="flex justify-between text-[11px] font-medium text-zinc-500 mb-1.5">
+                <span>Form progress</span>
+                <span id="su-pct" class="tabular-nums">0%</span>
+              </div>
+              <div class="w-full h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+                <div id="su-bar" class="h-full bg-zinc-900 dark:bg-white rounded-full transition-all duration-300" style="width:0%"></div>
+              </div>
+            </div>
+
+            <form id="signup-form" onsubmit="submitMentorSignup(event)" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Full name</label>
+                  <input id="su-name" type="text" required value="${esc(state.me?.name || '')}" placeholder="Your real name" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm focus:outline-none focus:ring-2 focus:ring-accent-500/20">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Form class</label>
+                  <input id="su-form" type="text" required value="${esc(state.me?.form || '')}" placeholder="e.g. 9B" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm focus:outline-none focus:ring-2 focus:ring-accent-500/20">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Year group</label>
+                  <select id="su-year" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+                    <option value="Year 9" ${state.me?.year === 'Year 9' ? 'selected' : ''}>Year 9</option>
+                    <option value="Year 10" ${state.me?.year === 'Year 10' ? 'selected' : ''}>Year 10</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Preferred format</label>
+                  <select id="su-pref" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+                    <option value="Both">Notes &amp; Sessions</option>
+                    <option value="Notes">Upload Notes</option>
+                    <option value="Sessions">Study Sessions</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Strongest topics (comma separated)</label>
+                <input id="su-topics" type="text" required placeholder="e.g. Quadratics, Osmosis, Python loops" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm focus:outline-none focus:ring-2 focus:ring-accent-500/20">
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Subject teacher to confirm</label>
+                ${state.config.teachers.length > 0 ? `
+                  <select id="su-teacher" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+                    ${state.config.teachers.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
+                  </select>
+                ` : `
+                  <input id="su-teacher" type="text" required placeholder="Type your teacher's name" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm focus:outline-none focus:ring-2 focus:ring-accent-500/20">
+                `}
+              </div>
+
+              <div class="pt-2 flex items-center justify-between gap-3">
+                <span class="text-xs text-zinc-500">+${state.config.pointRules.mentorNod} pts on confirmation</span>
+                <button type="submit" class="px-4 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold hover:opacity-90">Submit for review</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindSignupProgress() {
+      const update = () => {
+        let pct = 0;
+        if (document.getElementById('su-name')?.value.trim()) pct += 25;
+        if (document.getElementById('su-form')?.value.trim()) pct += 20;
+        if (document.getElementById('su-topics')?.value.trim()) pct += 30;
+        if (document.getElementById('su-teacher')?.value.trim()) pct += 25;
+        const bar = document.getElementById('su-bar');
+        const lbl = document.getElementById('su-pct');
+        if (bar) bar.style.width = `${pct}%`;
+        if (lbl) lbl.textContent = `${pct}%`;
+      };
+      ['su-name', 'su-form', 'su-topics', 'su-teacher'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', update);
+      });
+      update();
+    }
+
+    async function submitMentorSignup(e) {
+      e.preventDefault();
+      const name = sanitizeClientText(document.getElementById('su-name').value, 80).text;
+      const form = sanitizeClientText(document.getElementById('su-form').value, 20).text.toUpperCase();
+      const year = document.getElementById('su-year').value;
+      const pref = document.getElementById('su-pref').value;
+      const teacher = sanitizeClientText(document.getElementById('su-teacher').value, 80).text;
+      const topics = document.getElementById('su-topics').value.split(',').map(t => sanitizeClientText(t, 60).text).filter(Boolean);
+      if (!name || !form || topics.length === 0 || !teacher) {
+        toast('Please fill in all fields.', 'warn');
+        return;
+      }
+
+      if (!state.me) {
+        await createOrUpdateProfile({ name, form, year });
+      }
+      const m = getMember(state.me.uid);
+      if (m) {
+        m.name = name;
+        m.initials = initials(name);
+        m.form = form;
+        m.year = year;
+        m.mentorPref = pref;
+        m.mentorTopics = topics;
+        m.mentorTeacher = teacher;
+        m.mentorStatus = 'pending';
+        m.mentorSubmittedAt = Date.now();
+        await persistDoc('ph_members', m.uid, m);
+      }
+      await recordAudit('mentor_signup', name, `${topics.join(', ')} → ${teacher}`);
+      toast('Submitted! Waiting for quick-nod in the Mod Desk.', 'success');
+      renderApp();
+    }
+
+    /*************************************************************************
+     * VIEW 4: PREP POINTS & LEADERBOARD (Starts strictly empty at 0!)
+     *************************************************************************/
+    function renderPointsView() {
+      const sorted = [...state.members].sort((a, b) => (b.points || 0) - (a.points || 0));
+      const formTotals = {};
+      state.members.forEach(m => {
+        if (!m.form) return;
+        if (!formTotals[m.form]) formTotals[m.form] = { form: m.form, pts: 0, count: 0 };
+        formTotals[m.form].pts += m.points || 0;
+        formTotals[m.form].count += 1;
+      });
+      const forms = Object.values(formTotals).sort((a, b) => b.pts - a.pts);
+      const myPts = getMyPoints();
+      const myTier = tierFor(myPts);
+      const pct = Math.min(100, Math.round((myPts / myTier.next) * 100));
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 space-y-5">
+            <div class="flex items-end justify-between gap-3">
+              <div>
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">Prep Points</h1>
+                <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Everyone starts at 0. Points are earned strictly through approved contributions.</p>
+              </div>
+              <div class="inline-flex p-0.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+                <button type="button" onclick="state.lbView='students'; renderApp();" class="px-2.5 py-1 rounded-md text-xs font-medium ${state.lbView === 'students' ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white font-semibold' : 'text-zinc-500'}">Students</button>
+                <button type="button" onclick="state.lbView='forms'; renderApp();" class="px-2.5 py-1 rounded-md text-xs font-medium ${state.lbView === 'forms' ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white font-semibold' : 'text-zinc-500'}">Forms</button>
+              </div>
+            </div>
+
+            ${state.lbView === 'students' ? (
+              sorted.length === 0 ? emptyCard({
+                ic: 'trophy',
+                title: 'Leaderboard is empty',
+                subtitle: 'Nobody has earned points yet. Join with your real name and share the first approved guide.',
+                primaryLabel: 'Join hub (0 pts)',
+                primaryFn: 'openProfileModal()'
+              }) : `
+                <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800">
+                  ${sorted.map((m, idx) => `
+                    <div class="px-4 py-3.5 flex items-center justify-between gap-3 ${state.me?.uid === m.uid ? 'bg-accent-50/50 dark:bg-accent-500/10' : ''}">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-6 text-center text-xs font-semibold tabular-nums text-zinc-400">${idx + 1}</span>
+                        <div class="w-8 h-8 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs font-bold flex items-center justify-center shrink-0">${esc(m.initials || initials(m.name))}</div>
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-2">
+                            <span class="text-sm font-semibold text-zinc-900 dark:text-white truncate">${esc(m.name)}</span>
+                            ${m.mentorStatus === 'approved' ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">Verified</span>` : ''}
+                          </div>
+                          <div class="text-xs text-zinc-500">${esc(m.year)} · ${esc(m.form)} · ${tierFor(m.points || 0).name}</div>
+                        </div>
+                      </div>
+                      <span class="text-sm font-bold tabular-nums text-zinc-900 dark:text-white shrink-0">${m.points || 0} pts</span>
+                    </div>
+                  `).join('')}
+                </div>
+              `
+            ) : (
+              forms.length === 0 ? emptyCard({
+                ic: 'trophy',
+                title: 'No form classes yet',
+                subtitle: 'Form totals appear automatically as students join and earn points.'
+              }) : `
+                <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-4 space-y-3">
+                  ${forms.map(f => {
+                    const max = Math.max(1, forms[0].pts);
+                    return `
+                      <div>
+                        <div class="flex items-center justify-between text-xs font-medium mb-1">
+                          <span class="text-zinc-900 dark:text-white font-semibold">Form ${esc(f.form)} <span class="text-zinc-400 font-normal">(${f.count} member${f.count > 1 ? 's' : ''})</span></span>
+                          <span class="tabular-nums font-semibold">${f.pts} pts</span>
+                        </div>
+                        <div class="h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                          <div class="h-full rounded-full bg-zinc-900 dark:bg-white transition-all" style="width:${Math.round((f.pts / max) * 100)}%"></div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `
+            )}
+          </div>
+
+          <!-- Right Sidebar -->
+          <div class="space-y-4">
+            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-5">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Your balance</div>
+              <div class="mt-2 flex items-baseline justify-between">
+                <span class="text-3xl font-bold tabular-nums text-zinc-900 dark:text-white">${myPts}</span>
+                <span class="text-xs font-medium text-zinc-500">${myTier.name} tier</span>
+              </div>
+              <div class="mt-3 h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                <div class="h-full bg-zinc-900 dark:bg-white rounded-full transition-all" style="width:${pct}%"></div>
+              </div>
+              <div class="mt-1.5 text-[11px] text-zinc-400">${myPts} / ${myTier.next} to next tier</div>
+            </div>
+
+            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-5">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-3">Point values</h3>
+              <dl class="space-y-2 text-xs">
+                ${[
+                  ['Approved notes/guide', state.config.pointRules.upload],
+                  ['Fulfill topic request', state.config.pointRules.fulfillRequest],
+                  ['Host study session', state.config.pointRules.hostSession],
+                  ['Mentor confirmation', state.config.pointRules.mentorNod],
+                  ['Pass interactive quiz', state.config.pointRules.quizPass],
+                  ['Join study session', state.config.pointRules.joinSession],
+                  ['Helpful upvote', state.config.pointRules.upvote]
+                ].map(([label, val]) => `<div class="flex justify-between"><dt class="text-zinc-600 dark:text-zinc-400">${label}</dt><dd class="font-semibold tabular-nums text-zinc-900 dark:text-white">+${val}</dd></div>`).join('')}
+              </dl>
+            </div>
+
+            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-5">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-3">School rewards</h3>
+              ${state.config.rewards.length === 0 ? `<p class="text-xs text-zinc-500">No rewards configured yet. The Owner can add them in Owner Studio.</p>` : `
+                <div class="space-y-2">
+                  ${state.config.rewards.map(rw => {
+                    const claimed = state.privateData.claimedRewards.includes(rw.id);
+                    const unlocked = myPts >= rw.cost;
+                    return `
+                      <div class="flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                          <div class="font-medium text-zinc-900 dark:text-white truncate">${esc(rw.name)}</div>
+                          <div class="text-[11px] text-zinc-400">${rw.cost} pts</div>
+                        </div>
+                        <button type="button" ${claimed || !unlocked || !state.me ? 'disabled' : ''} onclick="claimReward('${rw.id}')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold ${claimed ? 'bg-emerald-50 text-emerald-700' : unlocked && state.me ? 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed'}">${claimed ? 'Claimed' : 'Claim'}</button>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * VIEW 5: MODERATOR DESK (Checks Notes, Sessions, Mentors, Flags, Comments)
+     *************************************************************************/
+    function renderModDeskView() {
+      const pNotes = state.resources.filter(r => r.status === 'pending');
+      const pSessions = state.sessions.filter(s => s.status === 'pending');
+      const pMentors = state.members.filter(m => m.mentorStatus === 'pending');
+      const openFlags = state.flags.filter(f => f.status === 'open');
+      const allComments = [];
+      state.resources.forEach(r => (r.comments || []).forEach(c => allComments.push({ ...c, resId: r.id, resTitle: r.title })));
+
+      return `
+        <div class="mb-6">
+          <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mb-1">
+            ${icon('shield', 'w-3.5 h-3.5')} Moderator Desk · ${pendingModCount()} pending item${pendingModCount() === 1 ? '' : 's'}
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">Review Queue</h1>
+          <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Inspect submissions before they appear on the Hub, confirm mentors' strongest topics, and resolve flags.</p>
+        </div>
+
+        <div class="flex items-center gap-5 border-b border-zinc-200 dark:border-zinc-800 mb-5 overflow-x-auto no-scrollbar">
+          ${[
+            { id: 'notes', label: `Notes (${pNotes.length})` },
+            { id: 'sessions', label: `Sessions (${pSessions.length})` },
+            { id: 'mentors', label: `Mentor Nods (${pMentors.length})` },
+            { id: 'flags', label: `Reports (${openFlags.length})` },
+            { id: 'comments', label: `Comments (${allComments.length})` }
+          ].map(t => `
+            <button type="button" onclick="state.modTab='${t.id}'; renderApp();" class="pb-3 text-xs sm:text-[13px] whitespace-nowrap border-b-2 -mb-px transition-colors ${
+              state.modTab === t.id ? 'border-zinc-900 dark:border-white text-zinc-900 dark:text-white font-semibold' : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 font-medium'
+            }">${t.label}</button>
+          `).join('')}
+        </div>
+
+        ${state.modTab === 'notes' ? (pNotes.length === 0 ? emptyCard({ ic: 'check', title: 'All notes checked', subtitle: 'No submitted guides are waiting for review right now.' }) : `
+          <div class="space-y-3">${pNotes.map(r => `
+            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 text-[11px] text-zinc-500 mb-1">
+                  ${statusBadge(r.status)}
+                  <span class="font-semibold text-zinc-800 dark:text-zinc-200">${esc(r.subject)}</span>
+                  <span>· ${esc(r.format)} · ${esc(r.year)}</span>
+                  ${r.safetyFlagged ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold">Auto-flagged</span>` : ''}
+                </div>
+                <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">${esc(r.title)}</h3>
+                <p class="text-xs text-zinc-500 mt-0.5">Topic: ${esc(r.topic)} · By ${esc(r.author)} · ${formatTimeAgo(r.createdAtMs)}</p>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap shrink-0">
+                <button type="button" onclick="openResourceModal('${r.id}')" class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium">Preview</button>
+                <button type="button" onclick="modApproveResource('${r.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Approve</button>
+                <button type="button" onclick="modPromptFeedback('resource', '${r.id}', 'needs_edit')" class="px-3 py-1.5 rounded-lg border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 text-xs font-medium">Ask edit</button>
+                <button type="button" onclick="modPromptFeedback('resource', '${r.id}', 'rejected')" class="px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium">Reject</button>
+              </div>
+            </div>
+          `).join('')}</div>
+        `) : state.modTab === 'sessions' ? (pSessions.length === 0 ? emptyCard({ ic: 'check', title: 'No sessions waiting', subtitle: 'All study session requests have been reviewed.' }) : `
+          <div class="space-y-3">${pSessions.map(s => `
+            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <div class="text-[11px] text-zinc-500 mb-1">${statusBadge(s.status)} · ${esc(s.subject)} · ${esc(s.day)} ${esc(s.slot)} (${s.durationMins}m)</div>
+                <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">${esc(s.title)}</h3>
+                <p class="text-xs text-zinc-500 mt-0.5">${esc(s.room)} · Host: ${esc(s.host)} · Max ${s.maxSpots}</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="modApproveSession('${s.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Approve</button>
+                <button type="button" onclick="modRejectSession('${s.id}')" class="px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium">Reject</button>
+              </div>
+            </div>
+          `).join('')}</div>
+        `) : state.modTab === 'mentors' ? (pMentors.length === 0 ? emptyCard({ ic: 'check', title: 'No pending mentors', subtitle: '1-minute form sign-ups appear here for quick confirmation.' }) : `
+          <div class="space-y-3">${pMentors.map(m => `
+            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 flex flex-col gap-3">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">${esc(m.name)} <span class="text-xs font-normal text-zinc-500">${esc(m.year)} · ${esc(m.form)}</span></h3>
+                  <p class="text-xs text-zinc-500 mt-0.5">Format: ${esc(m.mentorPref || 'Both')} · Teacher: ${esc(m.mentorTeacher || 'Unassigned')}</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${(m.mentorTopics || []).map((t, idx) => `
+                  <button type="button" onclick="modRemoveMentorTopic('${m.uid}', ${idx})" title="Click to remove topic" class="px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 hover:bg-rose-50 hover:text-rose-700 text-xs text-zinc-700 dark:text-zinc-300">${esc(t)} ×</button>
+                `).join('')}
+              </div>
+              <div class="flex gap-2">
+                <button type="button" onclick="modApproveMentor('${m.uid}')" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Confirm (+${state.config.pointRules.mentorNod} pts)</button>
+                <button type="button" onclick="modDeclineMentor('${m.uid}')" class="px-3.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-600 dark:text-zinc-300">Decline</button>
+              </div>
+            </div>
+          `).join('')}</div>
+        `) : state.modTab === 'flags' ? (openFlags.length === 0 ? emptyCard({ ic: 'flag', title: 'No open reports', subtitle: 'Students can report guides or comments and they will land here.' }) : `
+          <div class="space-y-3">${openFlags.map(f => `
+            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 flex items-center justify-between gap-4">
+              <div>
+                <div class="text-xs font-semibold text-rose-600">${esc(f.reason)}</div>
+                <div class="text-sm font-medium text-zinc-900 dark:text-white mt-0.5">${esc(f.targetTitle)}</div>
+                <div class="text-[11px] text-zinc-400">Reported by ${esc(f.reporter)} · ${formatTimeAgo(f.createdAtMs)}</div>
+              </div>
+              <div class="flex gap-2 shrink-0">
+                <button type="button" onclick="openResourceModal('${f.targetId}')" class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium">View</button>
+                <button type="button" onclick="resolveFlag('${f.id}')" class="px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Resolve</button>
+              </div>
+            </div>
+          `).join('')}</div>
+        `) : (allComments.length === 0 ? emptyCard({ ic: 'book', title: 'No comments yet', subtitle: 'Peer Q&A comments from resources appear here for easy moderation.' }) : `
+          <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800">
+            ${allComments.map(c => `
+              <div class="p-4 flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-zinc-900 dark:text-white">${esc(c.author)} <span class="font-normal text-zinc-400">on "${esc(c.resTitle)}"</span></div>
+                  <p class="text-xs text-zinc-600 dark:text-zinc-400 mt-1">${esc(c.text)}</p>
+                </div>
+                <button type="button" onclick="modDeleteComment('${c.resId}', '${c.id}')" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0">${icon('trash', 'w-4 h-4')}</button>
+              </div>
+            `).join('')}
+          </div>
+        `)}
+      `;
+    }
+
+    /*************************************************************************
+     * VIEW 6: OWNER STUDIO (Full Edit Control over Users, Content, Config, API, Audit)
+     *************************************************************************/
+    function renderOwnerStudioView() {
+      return `
+        <div class="mb-6">
+          <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 mb-1">
+            ${icon('settings', 'w-3.5 h-3.5')} Owner Studio · Full Platform Control
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">Workspace Administration</h1>
+          <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Edit any member, role, point balance, post, subject, reward, or backend connection.</p>
+        </div>
+
+        <div class="flex items-center gap-5 border-b border-zinc-200 dark:border-zinc-800 mb-6 overflow-x-auto no-scrollbar">
+          ${[
+            { id: 'members', label: `Members (${state.members.length})` },
+            { id: 'content', label: `Content (${state.resources.length + state.sessions.length})` },
+            { id: 'settings', label: 'Settings' },
+            { id: 'points', label: 'Points & Rewards' },
+            { id: 'system', label: 'System & API' },
+            { id: 'audit', label: `Audit Log (${state.audit.length})` }
+          ].map(t => `
+            <button type="button" onclick="state.ownerTab='${t.id}'; renderApp();" class="pb-3 text-xs sm:text-[13px] whitespace-nowrap border-b-2 -mb-px transition-colors ${
+              state.ownerTab === t.id ? 'border-zinc-900 dark:border-white text-zinc-900 dark:text-white font-semibold' : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 font-medium'
+            }">${t.label}</button>
+          `).join('')}
+        </div>
+
+        ${state.ownerTab === 'members' ? renderOwnerMembers() :
+          state.ownerTab === 'content' ? renderOwnerContent() :
+          state.ownerTab === 'settings' ? renderOwnerSettings() :
+          state.ownerTab === 'points' ? renderOwnerPointsRewards() :
+          state.ownerTab === 'system' ? renderSystemPanel() :
+          renderOwnerAudit()}
+      `;
+    }
+
+    function renderOwnerMembers() {
+      if (state.members.length === 0) {
+        return emptyCard({ ic: 'users', title: 'No members yet', subtitle: 'As real students sign in, you can edit their name, form, role (student / mod / owner), or points here.' });
+      }
+      return `
+        <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 overflow-x-auto">
+          <table class="w-full min-w-[680px] text-left text-xs">
+            <thead class="bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800 text-[11px] uppercase tracking-wider text-zinc-500">
+              <tr>
+                <th class="px-4 py-3 font-semibold">Member</th>
+                <th class="px-4 py-3 font-semibold">Year / Form</th>
+                <th class="px-4 py-3 font-semibold">Role</th>
+                <th class="px-4 py-3 font-semibold">Points</th>
+                <th class="px-4 py-3 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
+              ${state.members.map(m => `
+                <tr>
+                  <td class="px-4 py-3 font-semibold text-zinc-900 dark:text-white">${esc(m.name)} <span class="font-mono text-[10px] font-normal text-zinc-400 block">${esc(m.uid)}</span></td>
+                  <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">${esc(m.year)} · ${esc(m.form)}</td>
+                  <td class="px-4 py-3">
+                    <select onchange="ownerSetRole('${m.uid}', this.value)" class="px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-medium">
+                      <option value="student" ${m.role === 'student' ? 'selected' : ''}>Student</option>
+                      <option value="mod" ${m.role === 'mod' ? 'selected' : ''}>Moderator</option>
+                      <option value="owner" ${m.role === 'owner' ? 'selected' : ''}>Owner</option>
+                    </select>
+                  </td>
+                  <td class="px-4 py-3 font-bold tabular-nums">${m.points || 0}</td>
+                  <td class="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+                    <button type="button" onclick="openEditMemberModal('${m.uid}')" class="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800">Edit</button>
+                    <button type="button" onclick="ownerDeleteMember('${m.uid}')" class="px-2.5 py-1 rounded-md border border-rose-200 dark:border-rose-800 text-rose-600 font-medium hover:bg-rose-50 dark:hover:bg-rose-950/40">Remove</button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderOwnerContent() {
+      if (state.resources.length === 0 && state.sessions.length === 0) {
+        return emptyCard({ ic: 'book', title: 'No content yet', subtitle: 'Every submitted note, quiz, flashcard deck, and study session can be edited or deleted here.' });
+      }
+      return `
+        <div class="space-y-6">
+          ${state.resources.length > 0 ? `
+            <div>
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2.5">Guides &amp; Materials (${state.resources.length})</h3>
+              <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800">
+                ${state.resources.map(r => `
+                  <div class="px-4 py-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2">${statusBadge(r.status)} <span class="text-xs font-semibold text-zinc-900 dark:text-white truncate">${esc(r.title)}</span></div>
+                      <div class="text-[11px] text-zinc-500 mt-0.5">${esc(r.subject)} · ${esc(r.format)} · by ${esc(r.author)}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" onclick="openOwnerEditResourceModal('${r.id}')" class="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 text-xs font-medium">Edit</button>
+                      <button type="button" onclick="ownerDeleteResource('${r.id}')" class="px-2.5 py-1 rounded-md border border-rose-200 dark:border-rose-800 text-rose-600 text-xs font-medium">Delete</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+          ${state.sessions.length > 0 ? `
+            <div>
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2.5">Study Sessions (${state.sessions.length})</h3>
+              <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800">
+                ${state.sessions.map(s => `
+                  <div class="px-4 py-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2">${statusBadge(s.status)} <span class="text-xs font-semibold text-zinc-900 dark:text-white truncate">${esc(s.title)}</span></div>
+                      <div class="text-[11px] text-zinc-500 mt-0.5">${esc(s.day)} ${esc(s.slot)} · ${esc(s.room)} · Host: ${esc(s.host)}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" onclick="openOwnerEditSessionModal('${s.id}')" class="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 text-xs font-medium">Edit</button>
+                      <button type="button" onclick="ownerDeleteSession('${s.id}')" class="px-2.5 py-1 rounded-md border border-rose-200 dark:border-rose-800 text-rose-600 text-xs font-medium">Delete</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderOwnerSettings() {
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <form onsubmit="ownerSaveSettings(event)" class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-5 space-y-4">
+            <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">General &amp; Moderation</h3>
+            <div>
+              <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Hub / School Name</label>
+              <input id="ow-name" type="text" value="${esc(state.config.schoolName)}" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Subtitle</label>
+              <input id="ow-sub" type="text" value="${esc(state.config.schoolSubtitle)}" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Form-Time Join Code</label>
+              <input id="ow-code" type="text" value="${esc(state.config.joinCode)}" placeholder="e.g. PREP-2026" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm font-mono">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Announcement Banner (optional)</label>
+              <input id="ow-ann" type="text" value="${esc(state.config.announcement)}" placeholder="Displayed at top of hub" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+            </div>
+            <label class="flex items-center justify-between gap-3 py-2">
+              <div>
+                <div class="text-xs font-semibold text-zinc-900 dark:text-white">Require Moderator Approval</div>
+                <div class="text-[11px] text-zinc-500">Hold new notes &amp; sessions in Mod Desk until approved.</div>
+              </div>
+              <input id="ow-mod-req" type="checkbox" ${state.config.requireModApproval ? 'checked' : ''} class="w-4 h-4 accent-zinc-900">
+            </label>
+            <div class="grid grid-cols-2 gap-3 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+              <div>
+                <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Owner Passcode</label>
+                <input id="ow-opass" type="password" value="${esc(state.config.ownerPasscode)}" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs font-mono">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Moderator Passcode</label>
+                <input id="ow-mpass" type="password" value="${esc(state.config.modPasscode)}" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs font-mono">
+              </div>
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Save settings</button>
+          </form>
+
+          <div class="space-y-5">
+            <!-- Subjects Manager -->
+            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-5 space-y-3">
+              <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">Subjects</h3>
+              <div class="flex flex-wrap gap-1.5">
+                ${state.config.subjects.map((s, i) => `<button type="button" onclick="ownerRemoveSubject(${i})" title="Remove" class="px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-zinc-800 hover:bg-rose-50 hover:text-rose-700 text-xs font-medium">${esc(s)} ×</button>`).join('')}
+              </div>
+              <form onsubmit="ownerAddSubject(event)" class="flex gap-2">
+                <input id="ow-new-subj" type="text" placeholder="Add subject..." class="flex-1 px-3 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+                <button type="submit" class="px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Add</button>
+              </form>
+            </div>
+
+            <!-- Teachers Manager -->
+            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-5 space-y-3">
+              <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">Teachers Dropdown (optional)</h3>
+              <div class="flex flex-wrap gap-1.5">
+                ${state.config.teachers.length === 0 ? `<span class="text-xs text-zinc-400">No teachers added — students can type a name manually.</span>` : state.config.teachers.map((t, i) => `<button type="button" onclick="ownerRemoveTeacher(${i})" class="px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-zinc-800 hover:bg-rose-50 hover:text-rose-700 text-xs font-medium">${esc(t)} ×</button>`).join('')}
+              </div>
+              <form onsubmit="ownerAddTeacher(event)" class="flex gap-2">
+                <input id="ow-new-teacher" type="text" placeholder="Add teacher name..." class="flex-1 px-3 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+                <button type="submit" class="px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Add</button>
+              </form>
+            </div>
+
+            <!-- Danger Zone -->
+            <div class="bg-rose-50/60 dark:bg-rose-950/20 rounded-xl border border-rose-200 dark:border-rose-900 p-5">
+              <h3 class="text-sm font-semibold text-rose-800 dark:text-rose-300">Reset Workspace to Zero</h3>
+              <p class="text-xs text-rose-700/80 dark:text-rose-400 mt-1">Deletes all notes, sessions, requests, flags, and members to start completely fresh.</p>
+              <button type="button" onclick="ownerConfirmResetAll()" class="mt-3 px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Reset everything</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOwnerPointsRewards() {
+      const r = state.config.pointRules;
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <form onsubmit="ownerSavePoints(event)" class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-5 space-y-3">
+            <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">Point Rule Values</h3>
+            ${Object.entries({
+              upload: 'Approved guide upload',
+              fulfillRequest: 'Fulfilling a topic request',
+              hostSession: 'Approved study session',
+              mentorNod: 'Teacher/Mod mentor confirmation',
+              quizPass: 'Passing a practice quiz',
+              joinSession: 'Joining a study session',
+              upvote: 'Helpful upvote'
+            }).map(([k, label]) => `
+              <div class="flex items-center justify-between gap-3">
+                <label class="text-xs text-zinc-600 dark:text-zinc-400">${label}</label>
+                <input id="pr-${k}" type="number" min="0" max="500" value="${r[k]}" class="w-24 px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs font-semibold tabular-nums text-right">
+              </div>
+            `).join('')}
+            <button type="submit" class="mt-2 px-4 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Save point rules</button>
+          </form>
+
+          <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-5 space-y-4">
+            <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">Rewards Shop Items</h3>
+            ${state.config.rewards.length === 0 ? `<p class="text-xs text-zinc-400">No rewards yet. Add your school's real incentives below.</p>` : `
+              <div class="space-y-2">${state.config.rewards.map((rw, idx) => `
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 text-xs">
+                  <span><strong>${esc(rw.name)}</strong> · ${rw.cost} pts</span>
+                  <button type="button" onclick="ownerDeleteReward(${idx})" class="text-rose-600 font-medium">Remove</button>
+                </div>
+              `).join('')}</div>
+            `}
+            <form onsubmit="ownerAddReward(event)" class="grid grid-cols-3 gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+              <input id="ow-rw-name" type="text" required placeholder="Reward name" class="col-span-2 px-3 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+              <input id="ow-rw-cost" type="number" required min="1" placeholder="Pts" class="px-3 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+              <button type="submit" class="col-span-3 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Add reward</button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSystemPanel() {
+      return `
+        <div class="space-y-5">
+          <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-5 space-y-4">
+            <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">Multi-Language System Architecture</h3>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">The live Preview runs the single-file <strong>HTML/JavaScript UI</strong> standalone. Companion system files are included in this workspace to run locally with Python, Java, C++, and C.</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              ${[
+                { lang: 'C (C11)', file: 'sanitizer.c', desc: 'Safe input hygiene, XSS/unsafe pattern scanner, URL slug & join-code generator.', cmd: 'gcc -O2 -std=c11 sanitizer.c -o prephub_sanitize' },
+                { lang: 'C++ (C++17)', file: 'points_engine.cpp', desc: 'Prep Points ledger calculator, anti-farming validator, leaderboard & Form Cup ranker.', cmd: 'g++ -O2 -std=c++17 points_engine.cpp -o prephub_points' },
+                { lang: 'Java (17+)', file: 'ModerationService.java', desc: 'Strict RBAC matrix (STUDENT / MOD / OWNER) & moderation state transition engine.', cmd: 'javac ModerationService.java' },
+                { lang: 'Python (3.10+)', file: 'prephub_api.py', desc: 'Zero-dependency SQLite REST API, salted PBKDF2 auth, bridges C/C++/Java binaries.', cmd: 'python3 prephub_api.py' }
+              ].map(s => `
+                <div class="p-3.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/40 space-y-1.5">
+                  <div class="flex items-center justify-between"><span class="font-semibold text-zinc-900 dark:text-white">${s.lang}</span><span class="font-mono text-[10px] text-zinc-500">${s.file}</span></div>
+                  <p class="text-zinc-500 dark:text-zinc-400 leading-relaxed">${s.desc}</p>
+                  <code class="block px-2 py-1 rounded bg-zinc-900 text-zinc-100 font-mono text-[10px] overflow-x-auto">${s.cmd}</code>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-5 space-y-3">
+            <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">Optional Local Python API Connection</h3>
+            <p class="text-xs text-zinc-500">Current mode: <strong class="uppercase">${state.syncMode}</strong>${state.me ? ` · Your ID: <span class="font-mono">${esc(state.me.uid)}</span>` : ''}</p>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="api-url-input" type="url" value="${esc(state.apiBaseUrl || 'http://localhost:8000')}" placeholder="http://localhost:8000" class="flex-1 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs font-mono">
+              <button type="button" onclick="connectLocalApi()" class="px-4 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Test &amp; Connect</button>
+            </div>
+            ${state.apiEngines ? `<div class="text-[11px] text-emerald-700 dark:text-emerald-400 font-mono">Engines active: ${esc(JSON.stringify(state.apiEngines))}</div>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOwnerAudit() {
+      if (state.audit.length === 0) return emptyCard({ ic: 'clock', title: 'Audit log is empty', subtitle: 'Every approval, edit, point adjustment, and role change will be recorded here.' });
+      return `
+        <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800">
+          ${state.audit.slice(0, 60).map(a => `
+            <div class="px-4 py-3 flex items-start justify-between gap-3 text-xs">
+              <div>
+                <span class="font-semibold text-zinc-900 dark:text-white">${esc(a.actor)}</span>
+                <span class="text-zinc-400 uppercase text-[10px] mx-1">${esc(a.role)}</span>
+                <span class="text-zinc-700 dark:text-zinc-300 font-medium">${esc(a.action.replace(/_/g, ' '))}</span>
+                <span class="text-zinc-500">· ${esc(a.target)}</span>
+                ${a.detail ? `<div class="text-[11px] text-zinc-400 mt-0.5">${esc(a.detail)}</div>` : ''}
+              </div>
+              <span class="text-[11px] text-zinc-400 shrink-0">${formatTimeAgo(a.at)}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * CORE ACTIONS (All start at 0, mod-reviewed, owner-editable)
+     *************************************************************************/
+    async function createOrUpdateProfile({ name, form, year, role }) {
+      const uidVal = state.me?.uid || (fbReady() ? window.__fb.user.uid : uid('usr'));
+      const existing = getMember(uidVal);
+      const member = {
+        uid: uidVal,
+        id: uidVal,
+        name: sanitizeClientText(name, 80).text,
+        initials: initials(name),
+        form: sanitizeClientText(form, 20).text.toUpperCase(),
+        year,
+        role: role || existing?.role || 'student',
+        points: existing?.points || 0,
+        mentorStatus: existing?.mentorStatus || 'none',
+        mentorTopics: existing?.mentorTopics || [],
+        mentorTeacher: existing?.mentorTeacher || '',
+        joinedAtMs: existing?.joinedAtMs || Date.now()
+      };
+      const idx = state.members.findIndex(x => x.uid === uidVal);
+      if (idx >= 0) state.members[idx] = member;
+      else state.members.push(member);
+      state.me = member;
+      await persistDoc('ph_members', member.uid, member);
+      updateHeader();
+      return member;
+    }
+
+    async function toggleSave(resId) {
+      const i = state.privateData.savedIds.indexOf(resId);
+      if (i >= 0) state.privateData.savedIds.splice(i, 1);
+      else state.privateData.savedIds.push(resId);
+      await savePrivate();
+      renderApp();
+    }
+
+    async function toggleUpvote(resId) {
+      if (!state.me) { openProfileModal(); return; }
+      const r = state.resources.find(x => x.id === resId);
+      if (!r || r.status !== 'approved') return;
+      if (r.authorUid === state.me.uid) { toast('You cannot upvote your own guide.', 'warn'); return; }
+      const i = state.privateData.upvotedIds.indexOf(resId);
+      const adding = i < 0;
+      if (adding) state.privateData.upvotedIds.push(resId);
+      else state.privateData.upvotedIds.splice(i, 1);
+      r.upvotes = Math.max(0, (r.upvotes || 0) + (adding ? 1 : -1));
+      await persistDoc('ph_resources', r.id, r);
+      await savePrivate();
+      if (adding) await adjustMemberPoints(r.authorUid, state.config.pointRules.upvote, 'Helpful upvote');
+      renderHubList();
+    }
+
+    async function toggleReqVote(reqId) {
+      if (!state.me) { openProfileModal(); return; }
+      const req = state.requests.find(x => x.id === reqId);
+      if (!req) return;
+      const i = state.privateData.votedReqIds.indexOf(reqId);
+      const adding = i < 0;
+      if (adding) state.privateData.votedReqIds.push(reqId);
+      else state.privateData.votedReqIds.splice(i, 1);
+      req.votes = Math.max(0, (req.votes || 0) + (adding ? 1 : -1));
+      await persistDoc('ph_requests', req.id, req);
+      await savePrivate();
+      renderHubList();
+    }
+
+    async function toggleJoinSession(sesId) {
+      if (!state.me) { openProfileModal(); return; }
+      const s = state.sessions.find(x => x.id === sesId);
+      if (!s || s.status !== 'approved') return;
+      if (!s.attendees) s.attendees = [];
+      const i = s.attendees.indexOf(state.me.uid);
+      if (i >= 0) {
+        s.attendees.splice(i, 1);
+        await adjustMemberPoints(state.me.uid, -state.config.pointRules.joinSession, 'Left session');
+        toast('Seat released.');
+      } else {
+        if (s.attendees.length >= (s.maxSpots || 6)) { toast('Session is full.', 'warn'); return; }
+        s.attendees.push(state.me.uid);
+        await adjustMemberPoints(state.me.uid, state.config.pointRules.joinSession, 'Joined session');
+        toast(`Seat saved! +${state.config.pointRules.joinSession} pts`, 'success');
+      }
+      await persistDoc('ph_sessions', s.id, s);
+      renderApp();
+    }
+
+    async function claimReward(rwId) {
+      if (!state.me) return;
+      const rw = state.config.rewards.find(x => x.id === rwId);
+      if (!rw || state.privateData.claimedRewards.includes(rwId) || getMyPoints() < rw.cost) return;
+      state.privateData.claimedRewards.push(rwId);
+      await savePrivate();
+      await recordAudit('claim_reward', rw.name, `Cost ${rw.cost} pts`);
+      toast(`Claimed "${rw.name}"! Show your profile to staff.`, 'success');
+      renderApp();
+    }
+
+    /*************************************************************************
+     * MODERATOR ACTIONS
+     *************************************************************************/
+    async function modApproveResource(resId) {
+      if (!canModerate()) return;
+      const r = state.resources.find(x => x.id === resId);
+      if (!r) return;
+      const firstApprove = !r.pointsAwarded;
+      r.status = 'approved';
+      r.verifiedBy = state.me.name;
+      r.modNote = '';
+      if (firstApprove) {
+        r.pointsAwarded = true;
+        const pts = r.fulfillsReqId ? state.config.pointRules.fulfillRequest : state.config.pointRules.upload;
+        await adjustMemberPoints(r.authorUid, pts, 'Approved submission');
+        if (r.fulfillsReqId) {
+          state.requests = state.requests.filter(q => q.id !== r.fulfillsReqId);
+          await removeDoc('ph_requests', r.fulfillsReqId);
+        }
+      }
+      await persistDoc('ph_resources', r.id, r);
+      await recordAudit('approve_resource', r.title, `By ${r.author}`);
+      updateHeader();
+      renderApp();
+      toast('Approved & published to Hub!', 'success');
+    }
+
+    function modPromptFeedback(kind, id, nextStatus) {
+      openModal(`
+        <form onsubmit="submitModFeedback(event, '${kind}', '${id}', '${nextStatus}')" class="p-6 space-y-4">
+          <h3 class="text-base font-bold text-zinc-900 dark:text-white">${nextStatus === 'rejected' ? 'Reject submission' : 'Request changes'}</h3>
+          <textarea id="mod-fb-text" rows="3" required placeholder="Explain clearly what needs fixing so the student can improve it..." class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm"></textarea>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold">Cancel</button>
+            <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Send feedback</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+
+    async function submitModFeedback(e, kind, id, nextStatus) {
+      e.preventDefault();
+      const note = sanitizeClientText(document.getElementById('mod-fb-text').value, 400).text;
+      if (kind === 'resource') {
+        const r = state.resources.find(x => x.id === id);
+        if (r) {
+          r.status = nextStatus;
+          r.modNote = note;
+          await persistDoc('ph_resources', r.id, r);
+          await recordAudit(`resource_${nextStatus}`, r.title, note);
+        }
+      }
+      closeModal();
+      updateHeader();
+      renderApp();
+      toast('Feedback sent to author.');
+    }
+
+    async function modApproveSession(sesId) {
+      const s = state.sessions.find(x => x.id === sesId);
+      if (!s) return;
+      s.status = 'approved';
+      if (!s.pointsAwarded) {
+        s.pointsAwarded = true;
+        await adjustMemberPoints(s.hostUid, state.config.pointRules.hostSession, 'Hosted session');
+      }
+      await persistDoc('ph_sessions', s.id, s);
+      await recordAudit('approve_session', s.title, s.host);
+      updateHeader();
+      renderApp();
+      toast('Study session approved!', 'success');
+    }
+
+    async function modRejectSession(sesId) {
+      const s = state.sessions.find(x => x.id === sesId);
+      if (!s) return;
+      s.status = 'rejected';
+      await persistDoc('ph_sessions', s.id, s);
+      await recordAudit('reject_session', s.title, s.host);
+      updateHeader();
+      renderApp();
+      toast('Session rejected.');
+    }
+
+    async function modRemoveMentorTopic(uidVal, idx) {
+      const m = getMember(uidVal);
+      if (!m || !m.mentorTopics || m.mentorTopics.length <= 1) { toast('Keep at least 1 topic.', 'warn'); return; }
+      m.mentorTopics.splice(idx, 1);
+      await persistDoc('ph_members', m.uid, m);
+      renderApp();
+    }
+
+    async function modApproveMentor(uidVal) {
+      const m = getMember(uidVal);
+      if (!m) return;
+      m.mentorStatus = 'approved';
+      m.mentorApprovedBy = state.me.name;
+      await adjustMemberPoints(m.uid, state.config.pointRules.mentorNod, 'Mentor confirmed');
+      await persistDoc('ph_members', m.uid, m);
+      await recordAudit('approve_mentor', m.name, (m.mentorTopics || []).join(', '));
+      updateHeader();
+      renderApp();
+      toast(`Confirmed ${m.name} as verified mentor!`, 'success');
+    }
+
+    async function modDeclineMentor(uidVal) {
+      const m = getMember(uidVal);
+      if (!m) return;
+      m.mentorStatus = 'none';
+      await persistDoc('ph_members', m.uid, m);
+      await recordAudit('decline_mentor', m.name);
+      updateHeader();
+      renderApp();
+      toast('Mentor request declined.');
+    }
+
+    async function resolveFlag(flagId) {
+      const f = state.flags.find(x => x.id === flagId);
+      if (!f) return;
+      f.status = 'resolved';
+      await persistDoc('ph_flags', f.id, f);
+      await recordAudit('resolve_flag', f.targetTitle, f.reason);
+      updateHeader();
+      renderApp();
+      toast('Report resolved.');
+    }
+
+    async function modDeleteComment(resId, commentId) {
+      const r = state.resources.find(x => x.id === resId);
+      if (!r) return;
+      r.comments = (r.comments || []).filter(c => c.id !== commentId);
+      await persistDoc('ph_resources', r.id, r);
+      await recordAudit('delete_comment', r.title);
+      renderApp();
+      toast('Comment removed.');
+    }
+
+    /*************************************************************************
+     * OWNER ACTIONS
+     *************************************************************************/
+    async function ownerSetRole(uidVal, newRole) {
+      if (!isOwnerView()) return;
+      const m = getMember(uidVal);
+      if (!m) return;
+      m.role = newRole;
+      await persistDoc('ph_members', m.uid, m);
+      await recordAudit('set_role', m.name, `Role → ${newRole}`);
+      toast(`${m.name} is now ${newRole}`, 'success');
+      updateHeader();
+      renderApp();
+    }
+
+    function openEditMemberModal(uidVal) {
+      const m = getMember(uidVal);
+      if (!m) return;
+      openModal(`
+        <form onsubmit="saveMemberEdit(event, '${m.uid}')" class="p-6 space-y-4">
+          <h3 class="text-base font-bold text-zinc-900 dark:text-white">Edit member</h3>
+          <div class="grid grid-cols-2 gap-3">
+            <input id="em-name" required value="${esc(m.name)}" class="col-span-2 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+            <select id="em-year" class="px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+              <option value="Year 9" ${m.year === 'Year 9' ? 'selected' : ''}>Year 9</option>
+              <option value="Year 10" ${m.year === 'Year 10' ? 'selected' : ''}>Year 10</option>
+              <option value="Staff" ${m.year === 'Staff' ? 'selected' : ''}>Staff</option>
+            </select>
+            <input id="em-form" required value="${esc(m.form)}" class="px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-500 mb-1">Exact Prep Points</label>
+            <input id="em-pts" type="number" min="0" value="${m.points || 0}" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm font-bold tabular-nums">
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Save</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+
+    async function saveMemberEdit(e, uidVal) {
+      e.preventDefault();
+      const m = getMember(uidVal);
+      if (!m) return;
+      m.name = sanitizeClientText(document.getElementById('em-name').value, 80).text;
+      m.initials = initials(m.name);
+      m.year = document.getElementById('em-year').value;
+      m.form = sanitizeClientText(document.getElementById('em-form').value, 20).text.toUpperCase();
+      m.points = Math.max(0, parseInt(document.getElementById('em-pts').value, 10) || 0);
+      await persistDoc('ph_members', m.uid, m);
+      await recordAudit('edit_member', m.name, `Points set to ${m.points}`);
+      if (state.me?.uid === m.uid) state.me = { ...m };
+      closeModal();
+      updateHeader();
+      renderApp();
+      toast('Member updated.', 'success');
+    }
+
+    function ownerDeleteMember(uidVal) {
+      const m = getMember(uidVal);
+      if (!m) return;
+      openConfirm({
+        title: `Remove ${m.name}?`,
+        message: 'This removes them from the leaderboard and member list.',
+        confirmLabel: 'Remove',
+        danger: true,
+        onConfirm: async () => {
+          state.members = state.members.filter(x => x.uid !== uidVal);
+          await removeDoc('ph_members', uidVal);
+          await recordAudit('remove_member', m.name);
+          renderApp();
+          toast('Member removed.');
+        }
+      });
+    }
+
+    function openOwnerEditResourceModal(resId) {
+      const r = state.resources.find(x => x.id === resId);
+      if (!r) return;
+      openModal(`
+        <form onsubmit="saveOwnerResourceEdit(event, '${r.id}')" class="p-6 space-y-3.5 overflow-y-auto">
+          <h3 class="text-base font-bold text-zinc-900 dark:text-white">Edit guide</h3>
+          <input id="er-title" required value="${esc(r.title)}" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+          <div class="grid grid-cols-3 gap-2">
+            <select id="er-subj" class="px-2.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+              ${state.config.subjects.map(s => `<option value="${esc(s)}" ${r.subject === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
+            </select>
+            <select id="er-year" class="px-2.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+              <option value="Year 9" ${r.year === 'Year 9' ? 'selected' : ''}>Year 9</option>
+              <option value="Year 10" ${r.year === 'Year 10' ? 'selected' : ''}>Year 10</option>
+            </select>
+            <select id="er-status" class="px-2.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+              <option value="approved" ${r.status === 'approved' ? 'selected' : ''}>Approved</option>
+              <option value="pending" ${r.status === 'pending' ? 'selected' : ''}>Pending</option>
+              <option value="needs_edit" ${r.status === 'needs_edit' ? 'selected' : ''}>Needs edit</option>
+              <option value="rejected" ${r.status === 'rejected' ? 'selected' : ''}>Rejected</option>
+            </select>
+          </div>
+          <input id="er-topic" required value="${esc(r.topic)}" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+          <textarea id="er-content" rows="5" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs font-mono">${esc(r.content || '')}</textarea>
+          <input id="er-trap" value="${esc(r.examTrap || '')}" placeholder="Optional exam trap tip" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Save changes</button>
+          </div>
+        </form>
+      `, 'max-w-lg');
+    }
+
+    async function saveOwnerResourceEdit(e, resId) {
+      e.preventDefault();
+      const r = state.resources.find(x => x.id === resId);
+      if (!r) return;
+      r.title = sanitizeClientText(document.getElementById('er-title').value, 140).text;
+      r.subject = document.getElementById('er-subj').value;
+      r.year = document.getElementById('er-year').value;
+      r.status = document.getElementById('er-status').value;
+      r.topic = sanitizeClientText(document.getElementById('er-topic').value, 120).text;
+      r.content = sanitizeClientText(document.getElementById('er-content').value, 6000).text;
+      r.examTrap = sanitizeClientText(document.getElementById('er-trap').value, 300).text;
+      await persistDoc('ph_resources', r.id, r);
+      await recordAudit('owner_edit_resource', r.title);
+      closeModal();
+      updateHeader();
+      renderApp();
+      toast('Guide updated.', 'success');
+    }
+
+    function ownerDeleteResource(resId) {
+      const r = state.resources.find(x => x.id === resId);
+      if (!r) return;
+      openConfirm({
+        title: `Delete "${r.title}"?`,
+        message: 'This permanently deletes this guide from the hub.',
+        confirmLabel: 'Delete',
+        danger: true,
+        onConfirm: async () => {
+          state.resources = state.resources.filter(x => x.id !== resId);
+          await removeDoc('ph_resources', resId);
+          await recordAudit('delete_resource', r.title);
+          updateHeader();
+          renderApp();
+          toast('Guide deleted.');
+        }
+      });
+    }
+
+    function openOwnerEditSessionModal(sesId) {
+      const s = state.sessions.find(x => x.id === sesId);
+      if (!s) return;
+      openModal(`
+        <form onsubmit="saveOwnerSessionEdit(event, '${s.id}')" class="p-6 space-y-3.5">
+          <h3 class="text-base font-bold text-zinc-900 dark:text-white">Edit study session</h3>
+          <input id="es-title" required value="${esc(s.title)}" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+          <div class="grid grid-cols-3 gap-2">
+            <select id="es-day" class="px-2.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">${['Mon','Tue','Wed','Thu','Fri'].map(d => `<option ${s.day===d?'selected':''}>${d}</option>`).join('')}</select>
+            <select id="es-slot" class="px-2.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">${['Break','Lunch','After School'].map(sl => `<option ${s.slot===sl?'selected':''}>${sl}</option>`).join('')}</select>
+            <select id="es-status" class="px-2.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+              <option value="approved" ${s.status==='approved'?'selected':''}>Approved</option>
+              <option value="pending" ${s.status==='pending'?'selected':''}>Pending</option>
+              <option value="rejected" ${s.status==='rejected'?'selected':''}>Rejected</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="es-room" required value="${esc(s.room)}" class="px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+            <input id="es-max" type="number" min="2" max="30" value="${s.maxSpots}" class="px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Save</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+
+    async function saveOwnerSessionEdit(e, sesId) {
+      e.preventDefault();
+      const s = state.sessions.find(x => x.id === sesId);
+      if (!s) return;
+      s.title = sanitizeClientText(document.getElementById('es-title').value, 120).text;
+      s.day = document.getElementById('es-day').value;
+      s.slot = document.getElementById('es-slot').value;
+      s.status = document.getElementById('es-status').value;
+      s.room = sanitizeClientText(document.getElementById('es-room').value, 80).text;
+      s.maxSpots = Math.max(2, parseInt(document.getElementById('es-max').value, 10) || 6);
+      await persistDoc('ph_sessions', s.id, s);
+      await recordAudit('owner_edit_session', s.title);
+      closeModal();
+      updateHeader();
+      renderApp();
+      toast('Session updated.', 'success');
+    }
+
+    function ownerDeleteSession(sesId) {
+      const s = state.sessions.find(x => x.id === sesId);
+      if (!s) return;
+      openConfirm({
+        title: `Delete "${s.title}"?`,
+        message: 'This permanently deletes the study session.',
+        confirmLabel: 'Delete',
+        danger: true,
+        onConfirm: async () => {
+          state.sessions = state.sessions.filter(x => x.id !== sesId);
+          await removeDoc('ph_sessions', sesId);
+          await recordAudit('delete_session', s.title);
+          updateHeader();
+          renderApp();
+          toast('Session deleted.');
+        }
+      });
+    }
+
+    async function ownerSaveSettings(e) {
+      e.preventDefault();
+      state.config.schoolName = sanitizeClientText(document.getElementById('ow-name').value, 60).text || 'PrepHub';
+      state.config.schoolSubtitle = sanitizeClientText(document.getElementById('ow-sub').value, 80).text;
+      state.config.joinCode = sanitizeClientText(document.getElementById('ow-code').value, 24).text.toUpperCase();
+      state.config.announcement = sanitizeClientText(document.getElementById('ow-ann').value, 200).text;
+      state.config.requireModApproval = document.getElementById('ow-mod-req').checked;
+      state.config.ownerPasscode = document.getElementById('ow-opass').value;
+      state.config.modPasscode = document.getElementById('ow-mpass').value;
+      await saveConfig();
+      await recordAudit('update_settings', state.config.schoolName);
+      toast('Settings saved.', 'success');
+    }
+
+    async function ownerAddSubject(e) {
+      e.preventDefault();
+      const val = sanitizeClientText(document.getElementById('ow-new-subj').value, 40).text;
+      if (!val || state.config.subjects.includes(val)) return;
+      state.config.subjects.push(val);
+      await saveConfig();
+      renderApp();
+    }
+
+    async function ownerRemoveSubject(idx) {
+      if (state.config.subjects.length <= 1) { toast('Keep at least 1 subject.', 'warn'); return; }
+      state.config.subjects.splice(idx, 1);
+      await saveConfig();
+      renderApp();
+    }
+
+    async function ownerAddTeacher(e) {
+      e.preventDefault();
+      const val = sanitizeClientText(document.getElementById('ow-new-teacher').value, 60).text;
+      if (!val || state.config.teachers.includes(val)) return;
+      state.config.teachers.push(val);
+      await saveConfig();
+      renderApp();
+    }
+
+    async function ownerRemoveTeacher(idx) {
+      state.config.teachers.splice(idx, 1);
+      await saveConfig();
+      renderApp();
+    }
+
+    async function ownerSavePoints(e) {
+      e.preventDefault();
+      Object.keys(state.config.pointRules).forEach(k => {
+        state.config.pointRules[k] = Math.max(0, parseInt(document.getElementById(`pr-${k}`).value, 10) || 0);
+      });
+      await saveConfig();
+      await recordAudit('update_points', 'Point rules updated');
+      toast('Point values saved.', 'success');
+    }
+
+    async function ownerAddReward(e) {
+      e.preventDefault();
+      const name = sanitizeClientText(document.getElementById('ow-rw-name').value, 60).text;
+      const cost = Math.max(1, parseInt(document.getElementById('ow-rw-cost').value, 10) || 50);
+      state.config.rewards.push({ id: uid('rw'), name, cost });
+      await saveConfig();
+      renderApp();
+      toast('Reward added.', 'success');
+    }
+
+    async function ownerDeleteReward(idx) {
+      state.config.rewards.splice(idx, 1);
+      await saveConfig();
+      renderApp();
+    }
+
+    function ownerConfirmResetAll() {
+      openConfirm({
+        title: 'Reset entire workspace to zero?',
+        message: 'Every member, point, note, study session, report, and audit record will be wiped permanently.',
+        confirmLabel: 'Yes, wipe everything',
+        danger: true,
+        onConfirm: async () => {
+          const allCollections = [
+            ['ph_resources', state.resources],
+            ['ph_sessions', state.sessions],
+            ['ph_requests', state.requests],
+            ['ph_flags', state.flags],
+            ['ph_audit', state.audit],
+            ['ph_members', state.members]
+          ];
+          for (const [col, list] of allCollections) {
+            for (const item of list) await removeDoc(col, item.id || item.uid);
+          }
+          state.resources = [];
+          state.sessions = [];
+          state.requests = [];
+          state.flags = [];
+          state.audit = [];
+          state.members = [];
+          state.privateData = { savedIds: [], upvotedIds: [], votedReqIds: [], quizScores: {}, masteredDecks: {}, claimedRewards: [] };
+          state.config = clone(DEFAULT_CONFIG);
+          state.me = null;
+          state.previewRole = null;
+          await saveConfig();
+          await savePrivate();
+          state.tab = 'hub';
+          updateHeader();
+          renderApp();
+          toast('Workspace reset to clean zero.', 'success');
+        }
+      });
+    }
+
+    async function connectLocalApi() {
+      const url = (document.getElementById('api-url-input')?.value || '').trim().replace(/\/$/, '');
+      if (!url) return;
+      try {
+        const res = await fetch(`${url}/api/state`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        state.apiBaseUrl = url;
+        state.syncMode = 'api';
+        state.apiEngines = data.engines || {};
+        if (data.config) state.config = { ...clone(DEFAULT_CONFIG), ...data.config };
+        if (Array.isArray(data.members)) state.members = data.members;
+        if (Array.isArray(data.resources)) state.resources = data.resources;
+        if (Array.isArray(data.sessions)) state.sessions = data.sessions;
+        if (Array.isArray(data.requests)) state.requests = data.requests;
+        updateHeader();
+        renderApp();
+        toast('Connected to local Python API!', 'success');
+      } catch (err) {
+        toast('Could not reach local Python API. Run: python3 prephub_api.py', 'warn');
+      }
+    }
+
+    /*************************************************************************
+     * SETUP, PROFILE & ROLE AUTH MODALS
+     *************************************************************************/
+    function openSetupModal() {
+      openModal(`
+        <form onsubmit="submitInitialSetup(event)" class="p-6 space-y-4">
+          <div>
+            <h2 class="text-lg font-bold text-zinc-900 dark:text-white">Set up your workspace</h2>
+            <p class="text-xs text-zinc-500 mt-1">Starts completely empty (0 users, 0 points, 0 classes). You become the Owner.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input id="st-owner" required placeholder="Your name (Owner)" class="px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+            <input id="st-school" required value="${esc(state.config.schoolName)}" placeholder="Hub / School name" class="px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-medium text-zinc-500 mb-1">Owner passcode</label>
+              <input id="st-opass" type="password" required minlength="4" placeholder="Min 4 characters" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm font-mono">
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-zinc-500 mb-1">Moderator passcode</label>
+              <input id="st-mpass" type="password" required minlength="4" placeholder="Share with mods" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm font-mono">
+            </div>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+            <input id="st-mod-req" type="checkbox" checked class="accent-zinc-900">
+            Require Moderator approval before notes &amp; sessions go live
+          </label>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Launch clean hub</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+
+    async function submitInitialSetup(e) {
+      e.preventDefault();
+      const ownerName = sanitizeClientText(document.getElementById('st-owner').value, 80).text;
+      state.config.schoolName = sanitizeClientText(document.getElementById('st-school').value, 60).text || 'PrepHub';
+      state.config.ownerPasscode = document.getElementById('st-opass').value;
+      state.config.modPasscode = document.getElementById('st-mpass').value;
+      state.config.requireModApproval = document.getElementById('st-mod-req').checked;
+      state.config.setupComplete = true;
+
+      const owner = await createOrUpdateProfile({ name: ownerName, form: 'ADMIN', year: 'Staff', role: 'owner' });
+      state.config.ownerUid = owner.uid;
+      await saveConfig();
+      await recordAudit('workspace_initialized', state.config.schoolName, 'Started from clean zero-state');
+      closeModal();
+      state.tab = 'owner';
+      state.ownerTab = 'settings';
+      updateHeader();
+      renderApp();
+      toast('Hub initialized! You are signed in as Owner.', 'success');
+    }
+
+    function openProfileModal() {
+      openModal(`
+        <form onsubmit="submitProfile(event)" class="p-6 space-y-4">
+          <div>
+            <h2 class="text-lg font-bold text-zinc-900 dark:text-white">${state.me ? 'Edit profile' : 'Join as Student'}</h2>
+            <p class="text-xs text-zinc-500 mt-1">New accounts start at exactly 0 Prep Points.</p>
+          </div>
+          <input id="pf-name" required value="${esc(state.me?.name || '')}" placeholder="Your name" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+          <div class="grid grid-cols-2 gap-3">
+            <select id="pf-year" class="px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+              <option value="Year 9" ${state.me?.year==='Year 9'?'selected':''}>Year 9</option>
+              <option value="Year 10" ${state.me?.year==='Year 10'?'selected':''}>Year 10</option>
+            </select>
+            <input id="pf-form" required value="${esc(state.me?.form || '')}" placeholder="Form (e.g. 9A)" class="px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">${state.me ? 'Save' : 'Join (0 pts)'}</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+
+    async function submitProfile(e) {
+      e.preventDefault();
+      await createOrUpdateProfile({
+        name: document.getElementById('pf-name').value,
+        year: document.getElementById('pf-year').value,
+        form: document.getElementById('pf-form').value
+      });
+      closeModal();
+      renderApp();
+      toast(`Signed in as ${state.me.name}`, 'success');
+    }
+
+    function openRoleAuthModal(targetRole) {
+      if (!state.config.setupComplete) { openSetupModal(); return; }
+      openModal(`
+        <form onsubmit="submitRoleAuth(event, '${targetRole}')" class="p-6 space-y-4">
+          <h2 class="text-lg font-bold text-zinc-900 dark:text-white">${targetRole === 'owner' ? 'Owner Sign In' : 'Moderator Sign In'}</h2>
+          <p class="text-xs text-zinc-500">Enter the ${targetRole} passcode configured during setup. (Production apps validate this via <code class="font-mono">prephub_api.py</code> + salted hashes.)</p>
+          ${!state.me ? `<input id="ra-name" required placeholder="Your name" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">` : ''}
+          <input id="ra-pass" type="password" required placeholder="${targetRole} passcode" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm font-mono">
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Unlock</button>
+          </div>
+        </form>
+      `, 'max-w-sm');
+    }
+
+    async function submitRoleAuth(e, targetRole) {
+      e.preventDefault();
+      const pass = document.getElementById('ra-pass').value;
+      const ok = targetRole === 'owner'
+        ? (pass && pass === state.config.ownerPasscode)
+        : (pass && (pass === state.config.modPasscode || pass === state.config.ownerPasscode));
+      if (!ok) { toast('Incorrect passcode.', 'error'); return; }
+      const nameInput = document.getElementById('ra-name')?.value;
+      await createOrUpdateProfile({
+        name: state.me?.name || nameInput || (targetRole === 'owner' ? 'Owner' : 'Moderator'),
+        form: state.me?.form || (targetRole === 'owner' ? 'ADMIN' : 'MOD'),
+        year: state.me?.year || 'Staff',
+        role: targetRole
+      });
+      state.previewRole = null;
+      closeModal();
+      state.tab = targetRole === 'owner' ? 'owner' : 'mod';
+      updateHeader();
+      renderApp();
+      toast(`Unlocked ${targetRole} tools!`, 'success');
+    }
+
+    function openSystemModal() {
+      openModal(`
+        <div class="p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-zinc-900 dark:text-white">System Status</h3>
+            <button type="button" onclick="closeModal()" class="p-1 text-zinc-400 hover:text-zinc-900">${icon('x', 'w-4 h-4')}</button>
+          </div>
+          <div class="text-xs space-y-2 bg-zinc-50 dark:bg-zinc-800/60 p-4 rounded-xl">
+            <div class="flex justify-between"><span class="text-zinc-500">Storage Mode</span><span class="font-semibold uppercase">${state.syncMode}</span></div>
+            <div class="flex justify-between"><span class="text-zinc-500">Members / Guides / Sessions</span><span class="font-semibold tabular-nums">${state.members.length} / ${state.resources.length} / ${state.sessions.length}</span></div>
+            <div class="flex justify-between"><span class="text-zinc-500">Mod Approval Required</span><span class="font-semibold">${state.config.requireModApproval ? 'Yes' : 'No'}</span></div>
+            ${state.me ? `<div class="pt-2 border-t border-zinc-200 dark:border-zinc-700 flex items-center justify-between gap-2"><span class="font-mono text-[10px] truncate">${esc(state.me.uid)}</span><button type="button" onclick="copyText('${esc(state.me.uid)}','ID copied')" class="text-[11px] font-semibold text-accent-600 shrink-0">Copy</button></div>` : ''}
+          </div>
+          <p class="text-[11px] text-zinc-500 leading-relaxed">Backend system files (<code class="font-mono">sanitizer.c</code>, <code class="font-mono">points_engine.cpp</code>, <code class="font-mono">ModerationService.java</code>, <code class="font-mono">prephub_api.py</code>) can be connected inside <strong>Owner Studio → System &amp; API</strong>.</p>
+        </div>
+      `, 'max-w-md');
+    }
+
+    /*************************************************************************
+     * UPLOAD, REQUEST & SESSION CREATION MODALS
+     *************************************************************************/
+    function openUploadModal(prefill = {}) {
+      openModal(`
+        <div class="px-6 py-4 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between shrink-0">
+          <div>
+            <h2 class="text-base font-bold text-zinc-900 dark:text-white">Share Revision Material</h2>
+            <p class="text-xs text-zinc-500">${state.config.requireModApproval && !canModerate() ? 'Sent to Mod Desk for review before publishing.' : 'Published immediately.'}</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="p-1 text-zinc-400 hover:text-zinc-900">${icon('x', 'w-4 h-4')}</button>
+        </div>
+        <form onsubmit="submitUpload(event, '${prefill.reqId || ''}')" class="p-6 overflow-y-auto space-y-3.5">
+          ${!state.me ? `<input id="up-author" required placeholder="Your real name (starts at 0 pts)" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">` : ''}
+          <div class="grid grid-cols-3 gap-2">
+            <select id="up-subj" class="px-2.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs font-medium">
+              ${state.config.subjects.map(s => `<option value="${esc(s)}" ${prefill.subject === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
+            </select>
+            <select id="up-year" class="px-2.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs font-medium">
+              <option value="Year 9" ${prefill.year === 'Year 9' ? 'selected' : ''}>Year 9</option>
+              <option value="Year 10" ${prefill.year !== 'Year 9' ? 'selected' : ''}>Year 10</option>
+            </select>
+            <select id="up-fmt" onchange="toggleUpBuilder(this.value)" class="px-2.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs font-medium">
+              ${FORMATS.map(f => `<option value="${f}" ${prefill.format === f ? 'selected' : ''}>${f}</option>`).join('')}
+            </select>
+          </div>
+          <input id="up-title" required value="${esc(prefill.topic || '')}" placeholder="Title" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+          <input id="up-topic" required value="${esc(prefill.topic || '')}" placeholder="Specific topic (e.g. Quadratic Formula)" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+
+          <div id="up-notes-wrap" class="space-y-2.5">
+            <textarea id="up-content" rows="5" placeholder="Write clear bullet points, worked steps, or cheat-sheet notes..." class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs font-mono"></textarea>
+            <input id="up-trap" placeholder="Optional exam trap warning" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+          </div>
+
+          <div id="up-cards-wrap" class="hidden space-y-2">
+            <div id="up-card-rows" class="space-y-2">
+              <div class="grid grid-cols-2 gap-2 card-row">
+                <input placeholder="Front (question)" class="cf px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+                <input placeholder="Back (answer)" class="cb px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+              </div>
+            </div>
+            <button type="button" onclick="addCardRow()" class="text-xs font-semibold text-accent-600">+ Add flashcard</button>
+          </div>
+
+          <div id="up-quiz-wrap" class="hidden space-y-2">
+            <div id="up-quiz-rows" class="space-y-3">
+              <div class="quiz-row p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 space-y-2">
+                <input placeholder="Question" class="qq w-full px-2.5 py-1.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs">
+                <div class="grid grid-cols-2 gap-1.5">
+                  <input placeholder="Option A (correct)" class="qo0 px-2 py-1 rounded bg-white dark:bg-zinc-900 border border-emerald-300 dark:border-emerald-800 text-xs">
+                  <input placeholder="Option B" class="qo1 px-2 py-1 rounded bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs">
+                  <input placeholder="Option C" class="qo2 px-2 py-1 rounded bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs">
+                  <input placeholder="Option D" class="qo3 px-2 py-1 rounded bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs">
+                </div>
+                <input placeholder="Short explanation" class="qe w-full px-2.5 py-1 rounded bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs">
+              </div>
+            </div>
+            <button type="button" onclick="addQuizRow()" class="text-xs font-semibold text-accent-600">+ Add question</button>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Submit</button>
+          </div>
+        </form>
+      `, 'max-w-lg');
+      toggleUpBuilder(prefill.format || 'Revision Notes');
+    }
+
+    function toggleUpBuilder(fmt) {
+      document.getElementById('up-notes-wrap')?.classList.toggle('hidden', fmt === 'Flashcards' || fmt === 'Practice Quiz');
+      document.getElementById('up-cards-wrap')?.classList.toggle('hidden', fmt !== 'Flashcards');
+      document.getElementById('up-quiz-wrap')?.classList.toggle('hidden', fmt !== 'Practice Quiz');
+    }
+
+    function addCardRow() {
+      const box = document.getElementById('up-card-rows');
+      const d = document.createElement('div');
+      d.className = 'grid grid-cols-2 gap-2 card-row';
+      d.innerHTML = `<input placeholder="Front (question)" class="cf px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs"><input placeholder="Back (answer)" class="cb px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">`;
+      box.appendChild(d);
+    }
+
+    function addQuizRow() {
+      const box = document.getElementById('up-quiz-rows');
+      const d = document.createElement('div');
+      d.className = 'quiz-row p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 space-y-2';
+      d.innerHTML = `<input placeholder="Question" class="qq w-full px-2.5 py-1.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs"><div class="grid grid-cols-2 gap-1.5"><input placeholder="Option A (correct)" class="qo0 px-2 py-1 rounded bg-white dark:bg-zinc-900 border border-emerald-300 text-xs"><input placeholder="Option B" class="qo1 px-2 py-1 rounded bg-white dark:bg-zinc-900 border border-zinc-200 text-xs"><input placeholder="Option C" class="qo2 px-2 py-1 rounded bg-white dark:bg-zinc-900 border border-zinc-200 text-xs"><input placeholder="Option D" class="qo3 px-2 py-1 rounded bg-white dark:bg-zinc-900 border border-zinc-200 text-xs"></div><input placeholder="Explanation" class="qe w-full px-2.5 py-1 rounded bg-white dark:bg-zinc-900 border border-zinc-200 text-xs">`;
+      box.appendChild(d);
+    }
+
+    async function submitUpload(e, reqId) {
+      e.preventDefault();
+      if (!state.me) {
+        const name = document.getElementById('up-author')?.value.trim();
+        await createOrUpdateProfile({ name: name || 'Student', form: 'Y9/10', year: document.getElementById('up-year').value });
+      }
+      const fmt = document.getElementById('up-fmt').value;
+      const titleClean = sanitizeClientText(document.getElementById('up-title').value, 140);
+      const topicClean = sanitizeClientText(document.getElementById('up-topic').value, 120);
+      let content = '';
+      let flashcards = null;
+      let quiz = null;
+      let safetyFlagged = titleClean.flagged || topicClean.flagged;
+
+      if (fmt === 'Flashcards') {
+        flashcards = Array.from(document.querySelectorAll('.card-row')).map(r => ({
+          front: sanitizeClientText(r.querySelector('.cf').value, 300).text,
+          back: sanitizeClientText(r.querySelector('.cb').value, 400).text
+        })).filter(c => c.front && c.back);
+        if (!flashcards.length) { toast('Add at least 1 flashcard.', 'warn'); return; }
+        content = `${flashcards.length} flip cards`;
+      } else if (fmt === 'Practice Quiz') {
+        quiz = Array.from(document.querySelectorAll('.quiz-row')).map(r => {
+          const opts = [r.querySelector('.qo0').value, r.querySelector('.qo1').value, r.querySelector('.qo2').value, r.querySelector('.qo3').value].map(v => sanitizeClientText(v, 180).text).filter(Boolean);
+          return { q: sanitizeClientText(r.querySelector('.qq').value, 300).text, options: opts, correct: 0, explain: sanitizeClientText(r.querySelector('.qe').value, 300).text };
+        }).filter(q => q.q && q.options.length >= 2);
+        if (!quiz.length) { toast('Add at least 1 question with 2+ options.', 'warn'); return; }
+        content = `${quiz.length} interactive questions`;
+      } else {
+        const raw = sanitizeClientText(document.getElementById('up-content').value, 6000);
+        if (!raw.text) { toast('Write your notes before submitting.', 'warn'); return; }
+        content = raw.text;
+        safetyFlagged = safetyFlagged || raw.flagged;
+      }
+
+      const autoApprove = !state.config.requireModApproval && !safetyFlagged || canModerate();
+      const item = {
+        id: uid('res'),
+        slug: titleClean.slug,
+        title: titleClean.text,
+        topic: topicClean.text,
+        subject: document.getElementById('up-subj').value,
+        year: document.getElementById('up-year').value,
+        format: fmt,
+        author: state.me.name,
+        authorUid: state.me.uid,
+        content,
+        summary: content.slice(0, 110),
+        examTrap: sanitizeClientText(document.getElementById('up-trap')?.value || '', 300).text,
+        flashcards,
+        quiz,
+        comments: [],
+        upvotes: 0,
+        status: autoApprove ? 'approved' : 'pending',
+        verifiedBy: canModerate() ? state.me.name : null,
+        pointsAwarded: autoApprove,
+        safetyFlagged,
+        fulfillsReqId: reqId || '',
+        createdAtMs: Date.now()
+      };
+
+      state.resources.unshift(item);
+      await persistDoc('ph_resources', item.id, item);
+      if (autoApprove) {
+        const pts = reqId ? state.config.pointRules.fulfillRequest : state.config.pointRules.upload;
+        await adjustMemberPoints(state.me.uid, pts, 'Published guide');
+        if (reqId) { state.requests = state.requests.filter(q => q.id !== reqId); await removeDoc('ph_requests', reqId); }
+      }
+      await recordAudit('submit_resource', item.title, item.status);
+      closeModal();
+      state.tab = 'hub';
+      state.hubView = autoApprove ? 'library' : 'mine';
+      updateHeader();
+      renderApp();
+      toast(autoApprove ? 'Published live!' : 'Sent to Mod Desk for review!', 'success');
+    }
+
+    function openRequestModal() {
+      openModal(`
+        <form onsubmit="submitRequest(event)" class="p-6 space-y-3.5">
+          <h2 class="text-base font-bold text-zinc-900 dark:text-white">Request a tricky topic</h2>
+          ${!state.me ? `<input id="rq-author" required placeholder="Your name" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">` : ''}
+          <div class="grid grid-cols-2 gap-2">
+            <select id="rq-subj" class="px-2.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">${state.config.subjects.map(s => `<option>${esc(s)}</option>`).join('')}</select>
+            <select id="rq-fmt" class="px-2.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">${FORMATS.map(f => `<option>${f}</option>`).join('')}</select>
+          </div>
+          <input id="rq-topic" required placeholder="What topic do you need help with?" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+          <textarea id="rq-note" rows="2" placeholder="Optional detail" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs"></textarea>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Post</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+
+    async function submitRequest(e) {
+      e.preventDefault();
+      if (!state.me) await createOrUpdateProfile({ name: document.getElementById('rq-author').value, form: 'Y9/10', year: 'Year 9' });
+      const req = {
+        id: uid('req'),
+        subject: document.getElementById('rq-subj').value,
+        format: document.getElementById('rq-fmt').value,
+        year: state.me.year === 'Staff' ? 'Year 10' : state.me.year,
+        topic: sanitizeClientText(document.getElementById('rq-topic').value, 140).text,
+        note: sanitizeClientText(document.getElementById('rq-note').value, 300).text,
+        author: state.me.name,
+        votes: 1,
+        createdAtMs: Date.now()
+      };
+      state.requests.unshift(req);
+      state.privateData.votedReqIds.push(req.id);
+      await persistDoc('ph_requests', req.id, req);
+      await savePrivate();
+      closeModal();
+      state.hubView = 'requests';
+      renderApp();
+      toast('Topic request posted!', 'success');
+    }
+
+    function openCreateSessionModal() {
+      openModal(`
+        <form onsubmit="submitSession(event)" class="p-6 space-y-3.5">
+          <h2 class="text-base font-bold text-zinc-900 dark:text-white">Host a Study Session</h2>
+          ${!state.me ? `<input id="cs-host" required placeholder="Your name" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">` : ''}
+          <input id="cs-title" required placeholder="Session title" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+          <input id="cs-topic" required placeholder="Focused topic" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+          <div class="grid grid-cols-2 gap-2">
+            <select id="cs-subj" class="px-2.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">${state.config.subjects.map(s => `<option>${esc(s)}</option>`).join('')}</select>
+            <select id="cs-year" class="px-2.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs"><option>Both</option><option>Year 9</option><option>Year 10</option></select>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <select id="cs-day" class="px-2 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">${['Mon','Tue','Wed','Thu','Fri'].map(d => `<option>${d}</option>`).join('')}</select>
+            <select id="cs-slot" class="px-2 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs"><option>Break</option><option selected>Lunch</option><option>After School</option></select>
+            <select id="cs-dur" class="px-2 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs"><option value="15">15m</option><option value="20" selected>20m</option><option value="30">30m</option></select>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input id="cs-room" required placeholder="Room / location" class="col-span-2 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+            <input id="cs-max" type="number" min="2" max="20" value="6" class="px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Post session</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+
+    async function submitSession(e) {
+      e.preventDefault();
+      if (!state.me) await createOrUpdateProfile({ name: document.getElementById('cs-host').value, form: 'Y9/10', year: 'Year 10' });
+      const autoApprove = !state.config.requireModApproval || canModerate();
+      const s = {
+        id: uid('ses'),
+        title: sanitizeClientText(document.getElementById('cs-title').value, 120).text,
+        topic: sanitizeClientText(document.getElementById('cs-topic').value, 120).text,
+        subject: document.getElementById('cs-subj').value,
+        year: document.getElementById('cs-year').value,
+        day: document.getElementById('cs-day').value,
+        slot: document.getElementById('cs-slot').value,
+        durationMins: parseInt(document.getElementById('cs-dur').value, 10) || 20,
+        room: sanitizeClientText(document.getElementById('cs-room').value, 80).text,
+        maxSpots: Math.max(2, parseInt(document.getElementById('cs-max').value, 10) || 6),
+        host: state.me.name,
+        hostUid: state.me.uid,
+        attendees: [state.me.uid],
+        status: autoApprove ? 'approved' : 'pending',
+        pointsAwarded: autoApprove,
+        createdAtMs: Date.now()
+      };
+      state.sessions.unshift(s);
+      await persistDoc('ph_sessions', s.id, s);
+      if (autoApprove) await adjustMemberPoints(state.me.uid, state.config.pointRules.hostSession, 'Hosted session');
+      await recordAudit('submit_session', s.title, s.status);
+      closeModal();
+      state.tab = 'sessions';
+      updateHeader();
+      renderApp();
+      toast(autoApprove ? 'Session posted!' : 'Session sent to Mod Desk for approval!', 'success');
+    }
+
+    /*************************************************************************
+     * RESOURCE READER (Notes / 3D Flashcards / Interactive Quiz / Q&A / Report)
+     *************************************************************************/
+    function openResourceModal(id) {
+      const r = state.resources.find(x => x.id === id);
+      if (!r) return;
+      state.reader = { id, cardIdx: 0, flipped: false, mastered: [], qIdx: 0, answers: {}, done: false, chIdx: 0, large: false };
+      renderResourceReader();
+    }
+
+    function renderResourceReader() {
+      const r = state.resources.find(x => x.id === state.reader.id);
+      if (!r) return;
+
+      let body = '';
+      if (r.format === 'Flashcards' && r.flashcards?.length) {
+        const c = r.flashcards[state.reader.cardIdx];
+        body = `
+          <div class="space-y-4">
+            <div class="text-xs text-zinc-500 flex justify-between"><span>Card ${state.reader.cardIdx + 1} of ${r.flashcards.length}</span><span>Tap card to flip</span></div>
+            <div class="flashcard-scene h-56 cursor-pointer" onclick="state.reader.flipped=!state.reader.flipped; renderResourceReader();">
+              <div class="flashcard-inner ${state.reader.flipped ? 'is-flipped' : ''}">
+                <div class="flashcard-face rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white p-6 flex items-center justify-center text-center text-base font-semibold">${esc(c.front)}</div>
+                <div class="flashcard-face flashcard-back rounded-xl bg-emerald-700 text-white p-6 flex items-center justify-center text-center text-base font-semibold">${esc(c.back)}</div>
+              </div>
+            </div>
+            <div class="flex justify-between">
+              <button type="button" onclick="state.reader.cardIdx=(state.reader.cardIdx-1+${r.flashcards.length})%${r.flashcards.length}; state.reader.flipped=false; renderResourceReader();" class="px-3.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium">Prev</button>
+              <button type="button" onclick="state.reader.cardIdx=(state.reader.cardIdx+1)%${r.flashcards.length}; state.reader.flipped=false; renderResourceReader();" class="px-3.5 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Next</button>
+            </div>
+          </div>
+        `;
+      } else if (r.format === 'Practice Quiz' && r.quiz?.length) {
+        if (state.reader.done) {
+          let ok = 0;
+          r.quiz.forEach((q, i) => { if (state.reader.answers[i] === q.correct) ok++; });
+          const pct = Math.round((ok / r.quiz.length) * 100);
+          body = `<div class="py-6 text-center space-y-3"><div class="text-3xl font-bold tabular-nums">${ok}/${r.quiz.length} (${pct}%)</div><button type="button" onclick="state.reader.qIdx=0; state.reader.answers={}; state.reader.done=false; renderResourceReader();" class="px-4 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Retry quiz</button></div>`;
+        } else {
+          const q = r.quiz[state.reader.qIdx];
+          const chosen = state.reader.answers[state.reader.qIdx];
+          body = `
+            <div class="space-y-3">
+              <div class="text-xs text-zinc-500">Question ${state.reader.qIdx + 1} of ${r.quiz.length}</div>
+              <div class="text-sm font-semibold text-zinc-900 dark:text-white">${esc(q.q)}</div>
+              <div class="space-y-2">${q.options.map((opt, idx) => `
+                <button type="button" ${chosen !== undefined ? 'disabled' : ''} onclick="answerQuiz('${r.id}', ${idx})" class="w-full text-left px-3.5 py-2.5 rounded-lg border text-xs font-medium ${chosen === undefined ? 'border-zinc-200 dark:border-zinc-700 hover:border-zinc-400' : idx === q.correct ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200' : idx === chosen ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/50 text-rose-800' : 'opacity-40 border-zinc-200'}">${esc(opt)}</button>
+              `).join('')}</div>
+              ${chosen !== undefined ? `${q.explain ? `<p class="text-xs text-zinc-600 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-800 p-3 rounded-lg">${esc(q.explain)}</p>` : ''}<div class="text-right"><button type="button" onclick="nextQuiz('${r.id}')" class="px-4 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">${state.reader.qIdx + 1 < r.quiz.length ? 'Next' : 'Finish'}</button></div>` : ''}
+            </div>
+          `;
+        }
+      } else {
+        body = `
+          <div class="space-y-3">
+            <pre class="whitespace-pre-wrap font-mono text-xs sm:text-[13px] leading-relaxed bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200/80 dark:border-zinc-800 p-4 rounded-xl text-zinc-800 dark:text-zinc-100">${esc(r.content)}</pre>
+            ${r.examTrap ? `<div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200"><strong>Exam trap:</strong> ${esc(r.examTrap)}</div>` : ''}
+          </div>
+        `;
+      }
+
+      openModal(`
+        <div class="px-6 py-4 border-b border-zinc-100 dark:border-zinc-800 flex items-start justify-between gap-3 shrink-0">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 text-[11px] text-zinc-500 mb-1">${esc(r.subject)} · ${esc(r.year)} · ${esc(r.format)} ${statusBadge(r.status)}</div>
+            <h2 class="text-base sm:text-lg font-bold text-zinc-900 dark:text-white leading-snug">${esc(r.title)}</h2>
+            <div class="text-xs text-zinc-500 mt-0.5">By ${esc(r.author)}${r.verifiedBy ? ` · Verified by ${esc(r.verifiedBy)}` : ''}</div>
+          </div>
+          <button type="button" onclick="closeModal()" class="p-1 text-zinc-400 hover:text-zinc-900">${icon('x', 'w-4 h-4')}</button>
+        </div>
+
+        <div class="p-6 overflow-y-auto flex-1 space-y-6">
+          ${body}
+          <div class="pt-4 border-t border-zinc-100 dark:border-zinc-800 space-y-3">
+            <h4 class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Q&amp;A (${(r.comments || []).length})</h4>
+            ${(r.comments || []).map(c => `<div class="text-xs bg-zinc-50 dark:bg-zinc-800/50 rounded-lg p-3"><div class="font-semibold text-zinc-900 dark:text-white">${esc(c.author)} <span class="font-normal text-zinc-400">· ${formatTimeAgo(c.at)}</span></div><div class="text-zinc-600 dark:text-zinc-300 mt-0.5">${esc(c.text)}</div></div>`).join('')}
+            <form onsubmit="postComment(event, '${r.id}')" class="flex gap-2">
+              <input id="cm-input" placeholder="Ask a question..." class="flex-1 px-3 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+              <button type="submit" class="px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">Post</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="px-6 py-3 bg-zinc-50 dark:bg-zinc-800/40 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2 shrink-0 flex-wrap">
+          <div class="flex items-center gap-2">
+            ${canModerate() && r.status === 'pending' ? `<button type="button" onclick="modApproveResource('${r.id}'); closeModal();" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Approve</button>` : ''}
+            ${isOwnerView() ? `<button type="button" onclick="closeModal(); openOwnerEditResourceModal('${r.id}');" class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium">Owner Edit</button>` : ''}
+            <button type="button" onclick="reportItem('${r.id}', '${esc(r.title)}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-zinc-500 hover:text-rose-600">${icon('flag', 'w-3.5 h-3.5')} Report</button>
+          </div>
+          <button type="button" onclick="copyText(document.querySelector('#modal-card pre')?.textContent || '${esc(r.title)}','Copied')" class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium">Copy</button>
+        </div>
+      `, 'max-w-2xl');
+    }
+
+    async function answerQuiz(resId, optIdx) {
+      state.reader.answers[state.reader.qIdx] = optIdx;
+      renderResourceReader();
+    }
+
+    async function nextQuiz(resId) {
+      const r = state.resources.find(x => x.id === resId);
+      if (!r?.quiz) return;
+      if (state.reader.qIdx + 1 < r.quiz.length) state.reader.qIdx++;
+      else {
+        state.reader.done = true;
+        let ok = 0;
+        r.quiz.forEach((q, i) => { if (state.reader.answers[i] === q.correct) ok++; });
+        const pct = Math.round((ok / r.quiz.length) * 100);
+        if (state.me && pct >= 60 && !state.privateData.quizScores[r.id]) {
+          state.privateData.quizScores[r.id] = pct;
+          await savePrivate();
+          await adjustMemberPoints(state.me.uid, state.config.pointRules.quizPass, 'Passed quiz');
+          toast(`Passed! +${state.config.pointRules.quizPass} pts`, 'success');
+        }
+      }
+      renderResourceReader();
+    }
+
+    async function postComment(e, resId) {
+      e.preventDefault();
+      if (!state.me) { openProfileModal(); return; }
+      const input = document.getElementById('cm-input');
+      const clean = sanitizeClientText(input?.value || '', 400).text;
+      if (!clean) return;
+      const r = state.resources.find(x => x.id === resId);
+      if (!r) return;
+      if (!r.comments) r.comments = [];
+      r.comments.push({ id: uid('c'), author: state.me.name, authorUid: state.me.uid, text: clean, at: Date.now() });
+      await persistDoc('ph_resources', r.id, r);
+      renderResourceReader();
+    }
+
+    function reportItem(targetId, targetTitle) {
+      openModal(`
+        <form onsubmit="submitReport(event, '${targetId}', '${esc(targetTitle)}')" class="p-6 space-y-3.5">
+          <h3 class="text-base font-bold text-zinc-900 dark:text-white">Report to Moderator</h3>
+          <select id="rp-reason" class="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
+            <option>Incorrect information</option>
+            <option>Off-topic or spam</option>
+            <option>Inappropriate content</option>
+            <option>Duplicate guide</option>
+          </select>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold">Send report</button>
+          </div>
+        </form>
+      `, 'max-w-sm');
+    }
+
+    async function submitReport(e, targetId, targetTitle) {
+      e.preventDefault();
+      const flag = {
+        id: uid('flg'),
+        targetId,
+        targetTitle,
+        reason: document.getElementById('rp-reason').value,
+        reporter: state.me?.name || 'Anonymous',
+        status: 'open',
+        createdAtMs: Date.now()
+      };
+      state.flags.unshift(flag);
+      await persistDoc('ph_flags', flag.id, flag);
+      closeModal();
+      updateHeader();
+      toast('Reported to the Mod Desk.', 'success');
+    }
+
+    /*************************************************************************
+     * SESSION DETAILS + FOCUS TIMER
+     *************************************************************************/
+    function openSessionModal(sesId) {
+      const s = state.sessions.find(x => x.id === sesId);
+      if (!s) return;
+      if (state.timer.sessionId !== sesId) {
+        stopTimer();
+        state.timer.sessionId = sesId;
+        state.timer.total = (s.durationMins || 20) * 60;
+        state.timer.remaining = state.timer.total;
+      }
+      const m = String(Math.floor(state.timer.remaining / 60)).padStart(2, '0');
+      const sec = String(state.timer.remaining % 60).padStart(2, '0');
+      openModal(`
+        <div class="px-6 py-4 border-b border-zinc-100 dark:border-zinc-800 flex items-start justify-between">
+          <div>
+            <div class="text-[11px] text-zinc-500">${esc(s.subject)} · ${esc(s.day)} ${esc(s.slot)} · ${esc(s.room)}</div>
+            <h2 class="text-lg font-bold text-zinc-900 dark:text-white mt-0.5">${esc(s.title)}</h2>
+          </div>
+          <button type="button" onclick="closeModal()" class="p-1 text-zinc-400 hover:text-zinc-900">${icon('x', 'w-4 h-4')}</button>
+        </div>
+        <div class="p-6 text-center space-y-4">
+          <div id="tm-disp" class="font-mono text-4xl font-bold tabular-nums text-zinc-900 dark:text-white">${m}:${sec}</div>
+          <div class="flex items-center justify-center gap-2">
+            <button type="button" id="tm-btn" onclick="toggleTimer()" class="px-4 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold">${state.timer.running ? 'Pause' : 'Start focus timer'}</button>
+            <button type="button" onclick="resetTimer(${s.durationMins || 20})" class="px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium">Reset</button>
+          </div>
+          <p class="text-xs text-zinc-500">${esc(s.topic)} · Host: ${esc(s.host)}</p>
+        </div>
+      `, 'max-w-sm');
+    }
+
+    function toggleTimer() {
+      if (state.timer.running) stopTimer();
+      else {
+        state.timer.running = true;
+        state.timer.interval = setInterval(() => {
+          if (state.timer.remaining <= 0) { stopTimer(); toast('Study session timer finished!', 'success'); return; }
+          state.timer.remaining--;
+          const d = document.getElementById('tm-disp');
+          if (d) d.textContent = `${String(Math.floor(state.timer.remaining / 60)).padStart(2, '0')}:${String(state.timer.remaining % 60).padStart(2, '0')}`;
+        }, 1000);
+      }
+      const b = document.getElementById('tm-btn');
+      if (b) b.textContent = state.timer.running ? 'Pause' : 'Start focus timer';
+    }
+
+    function stopTimer() {
+      state.timer.running = false;
+      if (state.timer.interval) { clearInterval(state.timer.interval); state.timer.interval = null; }
+    }
+
+    function resetTimer(mins) {
+      stopTimer();
+      state.timer.remaining = mins * 60;
+      const d = document.getElementById('tm-disp');
+      if (d) d.textContent = `${String(mins).padStart(2, '0')}:00`;
+      const b = document.getElementById('tm-btn');
+      if (b) b.textContent = 'Start focus timer';
+    }
+
+    /*************************************************************************
+     * COMMAND PALETTE
+     *************************************************************************/
+    function openCommandPalette() {
+      openModal(`
+        <div class="p-3.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center gap-2.5">
+          ${icon('search', 'w-4 h-4 text-zinc-400')}
+          <input id="cmd-q" placeholder="Jump to any page or guide..." oninput="renderCmdList(this.value)" class="flex-1 bg-transparent text-sm focus:outline-none">
+        </div>
+        <div id="cmd-list" class="p-2 max-h-72 overflow-y-auto space-y-0.5"></div>
+      `, 'max-w-md');
+      setTimeout(() => document.getElementById('cmd-q')?.focus(), 40);
+      renderCmdList('');
+    }
+
+    function renderCmdList(q) {
+      const box = document.getElementById('cmd-list');
+      if (!box) return;
+      const s = q.trim().toLowerCase();
+      const cmds = [
+        { label: 'Share new revision material', fn: 'closeModal(); openUploadModal();' },
+        { label: 'Host a study session', fn: 'closeModal(); openCreateSessionModal();' },
+        { label: 'Open 1-Minute Sign-Up', fn: "closeModal(); switchTab('signup');" },
+        { label: 'View Prep Points', fn: "closeModal(); switchTab('points');" },
+        { label: 'Open Mod Desk', fn: "closeModal(); switchTab('mod');" },
+        { label: 'Open Owner Studio', fn: "closeModal(); switchTab('owner');" }
+      ].filter(c => !s || c.label.toLowerCase().includes(s));
+      const resMatches = state.resources.filter(r => r.status === 'approved' && (!s || r.title.toLowerCase().includes(s))).slice(0, 4);
+      box.innerHTML = cmds.map(c => `<button type="button" onclick="${c.fn}" class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800">${esc(c.label)}</button>`).join('') +
+        resMatches.map(r => `<button type="button" onclick="openResourceModal('${r.id}')" class="w-full text-left px-3 py-2 rounded-lg text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 truncate">${esc(r.title)}</button>`).join('') ||
+        `<div class="p-4 text-center text-xs text-zinc-400">No results</div>`;
+    }
+
+    /*************************************************************************
+     * GLOBAL EVENTS & CLEAN BOOT
+     *************************************************************************/
+    document.addEventListener('click', e => { if (!e.target.closest('#account-menu-wrap')) closeAccountMenu(); });
+    document.addEventListener('keydown', e => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCommandPalette(); }
+      if (e.key === 'Escape') { closeModal(); closeAccountMenu(); }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      updateHeader();
+      renderApp();
+    });
+  </script>
+</body>
+</html>
