@@ -15,6 +15,10 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
+    const supabase = supabase.createClient(
+  'https://mzzmrvnmoakodvhxdfp.supabase.co',
+  'sb_publishable_x5rCEN4iUFQ_HCMYQuhhfg_OMa23...'
+);
     tailwind.config = {
       darkMode: 'class',
       theme: {
